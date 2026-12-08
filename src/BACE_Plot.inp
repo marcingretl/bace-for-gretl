@@ -45,7 +45,9 @@ function void BACE_Plot (const bundle *MODEL)
     endif
 
     # We decide where the legend should be placed
-    if MODEL.prior_name != "custom"
+    if MODEL.prior_name == "custom" && !ok(MODEL.avg_model_size)
+        legend = "right"
+    else
         legend = MODEL.mod_size_av > avg_model_size ? "left" : "right"
     endif
 
@@ -71,7 +73,8 @@ function void BACE_Plot (const bundle *MODEL)
     plotmat = mreverse(MODEL.mod_sizes, 1)
     output = BACE_get_plot_outname(basename, "-MSD")
     xtics = rows(plotmat) < 20 ? "set xtics 1" : ""
-    if MODEL.prior_name == "custom"
+    if MODEL.prior_name == "custom" && !ok(MODEL.avg_model_size)
+        # Compatibility with older bundles without a custom prior size PMF.
         title = cnameget(plotmat)[2:3]
         plotmat = plotmat[,2:3]
         cnameset(plotmat, title)

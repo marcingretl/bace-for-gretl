@@ -2,8 +2,8 @@
 <gretl-functions>
 <gretl-function-package name="BACE" minver="2026a" lives-in-subdir="true">
 <author email="marcin@gretlconference.org">Marcin Błażejowski, Jacek Kwiatkowski</author>
-<version>3.2</version>
-<date>2026-11-11</date>
+<version>3.21</version>
+<date>2026-12-08</date>
 <description>Bayesian Averaging of Classical Estimates (BACE) procedure</description>
 <tags>C20 C52</tags>
 <label>BACE</label>
@@ -158,8 +158,10 @@ if M.Npredict &gt; 0
 endif
 
 # We set up real prior avg_model_size
-if instring(&quot;none custom&quot;, M.prior_name)
+if M.prior_name == &quot;none&quot;
   avg_model_size = NA
+elif M.prior_name == &quot;custom&quot;
+  avg_model_size = M.avg_model_size
 else
   avg_model_size = sum(M.mod_sizes[,1] .* M.mod_sizes[,3])
 endif
@@ -395,8 +397,19 @@ loop i=1..M.Nrank
   printf &quot;Model %d:\t%f\n&quot;, i, M.Numerical_Likelihood[i]
 endloop
 printf &quot;Total probability of the models in ranking (numerical): %f\n\n&quot;, sumc(M.Numerical_Likelihood)
-printf &quot;Correlation coefficient between the analytical\n&quot;
-printf &quot;and numerical probabilities of the above models: %f\n&quot;, corr(M.Numerical_Likelihood, M.mod_rank_prob)
+printf &quot;Correlation coefficients between analytical and numerical probabilities:\n&quot;
+# Old result bundles do not contain the new diagnostics. Do not silently
+# reuse their potentially distorted analytical ranking probabilities.
+scalar prob_corr_all = NA
+scalar prob_corr_rank = NA
+if inbundle(M, &quot;prob_corr_all&quot;)
+  prob_corr_all = M.prob_corr_all
+endif
+if inbundle(M, &quot;prob_corr_rank&quot;)
+  prob_corr_rank = M.prob_corr_rank
+endif
+printf &quot;  All models occurring after burn-in: %f\n&quot;, prob_corr_all
+printf &quot;  Models in ranking: %f\n&quot;, prob_corr_rank
 
 # Contingency table
 if M.limited_y
@@ -548,7 +561,9 @@ elif MODEL.prior_name != &quot;none&quot; &amp;&amp; MODEL.prior_based_bic
 endif
 
 # We decide where the legend should be placed
-if MODEL.prior_name != &quot;custom&quot;
+if MODEL.prior_name == &quot;custom&quot; &amp;&amp; !ok(MODEL.avg_model_size)
+  legend = &quot;right&quot;
+else
   legend = MODEL.mod_size_av &gt; avg_model_size ? &quot;left&quot; : &quot;right&quot;
 endif
 
@@ -574,7 +589,8 @@ endif
 plotmat = mreverse(MODEL.mod_sizes, 1)
 output = BACE_get_plot_outname(basename, &quot;-MSD&quot;)
 xtics = rows(plotmat) &lt; 20 ? &quot;set xtics 1&quot; : &quot;&quot;
-if MODEL.prior_name == &quot;custom&quot;
+if MODEL.prior_name == &quot;custom&quot; &amp;&amp; !ok(MODEL.avg_model_size)
+  # Compatibility with older bundles without a custom prior size PMF.
   title = cnameget(plotmat)[2:3]
   plotmat = plotmat[,2:3]
   cnameset(plotmat, title)
@@ -1280,11 +1296,17 @@ if M.prior_name == &quot;none&quot;
 endif
 
 # Normalisations
-if sum(exp(M.mod_rank_prob)) == 0
-  M.mod_rank_prob = (M.mod_rank_prob / sum(M.mod_rank_prob)) .^ -1
-endif
-M.mod_rank_prob = exp(M.mod_rank_prob) / sum(exp(M.mod_rank_prob))
+# Normalise the analytical weights within the ranking (stable softmax).
+# The numerical probabilities retain their full-chain normalisation.
+M.mod_rank_prob = exp(M.mod_rank_prob - max(M.mod_rank_prob))
+M.mod_rank_prob /= sum(M.mod_rank_prob)
 M.Numerical_Likelihood = M.mod_nume_prob / NORM
+scalar M.prob_corr_rank = NA
+if M.Nrank &gt; 1
+  if max(M.mod_rank_prob) &gt; min(M.mod_rank_prob) &amp;&amp; max(M.Numerical_Likelihood) &gt; min(M.Numerical_Likelihood)
+    M.prob_corr_rank = corr(M.Numerical_Likelihood, M.mod_rank_prob)
+  endif
+endif
 M.Post_Results = transp(M.var_prob / NORM)
 M.bhat_avg = M.bhat_avg / NORM
 M.bvar_avg = M.bvar_avg / NORM
@@ -1326,29 +1348,50 @@ M.mod_size_av = sum(M.mod_sizes[,1] .* M.mod_sizes[,2])
 M.mod_size_sd = sqrt(sum((M.mod_sizes[,1] - M.mod_size_av) .^2 .* M.mod_sizes[,2]))
 M.mod_sizes = M.mod_sizes ~ zeros(rows(M.mod_sizes),1)
 tmpm = M.mod_sizes[,3]
-loop i=1..rows(M.mod_sizes)
-  k = M.mod_sizes[i,1]
-  factor = bincoeff(M.k,k)
-  if M.with_const != 1 &amp;&amp; !(M.limited_y &amp;&amp; M.ordered)
-    M.mod_sizes[i,3] = exp(M.model_prior_log[i+1])
-    if M.prior_based_bic
-      tmpm[i] = M.mod_sizes[i,3] - exp(M.model_prior_bic_log[i+1])
-    endif
-  else
-    M.mod_sizes[i,3] = exp(M.model_prior_log[i])
-    if M.prior_based_bic
-      tmpm[i] = M.mod_sizes[i,3] - exp(M.model_prior_bic_log[i])
-    endif
-  endif
-  M.mod_sizes[i,3] = M.mod_sizes[i,3] * factor
-  if M.prior_based_bic
-    tmpm[i] = tmpm[i] * factor
-  endif
-endloop
-if instring(&quot;none custom&quot;, M.prior_name)
-  M.mod_size_sd_prior = NA
-else
+if M.prior_name == &quot;custom&quot;
+  # The number of included regressors follows a Poisson-binomial
+  # distribution. Accumulate its PMF by convolution of Bernoulli PMFs.
+  matrix prior_size = zeros(M.k+1, 1)
+  prior_size[1] = 1
+  loop j=1..M.k
+    prior_size[2:j+1] = (1-M.psi[j])*prior_size[2:j+1] + M.psi[j]*prior_size[1:j]
+    prior_size[1] *= 1-M.psi[j]
+  endloop
+  # Condition on nonempty models if the empty model is inadmissible.
+  scalar first_size = M.mod_sizes[1,1] + 1
+  prior_size = prior_size[first_size:end]
+  M.mod_sizes[,3] = prior_size / sum(prior_size)
+  M.avg_model_size = sum(M.mod_sizes[,1] .* M.mod_sizes[,3])
   M.mod_size_sd_prior = sqrt(sum((M.mod_sizes[,1] - M.avg_model_size).^2 .* M.mod_sizes[,3]))
+  if M.prior_based_bic
+    # The EBIC contribution is an additional log penalty in estimation.
+    tmpm = M.mod_sizes[,3] .* exp(-M.model_prior_bic_log[first_size:end])
+  endif
+else
+  loop i=1..rows(M.mod_sizes)
+    k = M.mod_sizes[i,1]
+    factor = bincoeff(M.k,k)
+    if M.with_const != 1 &amp;&amp; !(M.limited_y &amp;&amp; M.ordered)
+      M.mod_sizes[i,3] = exp(M.model_prior_log[i+1])
+      if M.prior_based_bic
+        tmpm[i] = M.mod_sizes[i,3] - exp(M.model_prior_bic_log[i+1])
+      endif
+    else
+      M.mod_sizes[i,3] = exp(M.model_prior_log[i])
+      if M.prior_based_bic
+        tmpm[i] = M.mod_sizes[i,3] - exp(M.model_prior_bic_log[i])
+      endif
+    endif
+    M.mod_sizes[i,3] = M.mod_sizes[i,3] * factor
+    if M.prior_based_bic
+      tmpm[i] = tmpm[i] * factor
+    endif
+  endloop
+  if M.prior_name == &quot;none&quot;
+    M.mod_size_sd_prior = NA
+  else
+    M.mod_size_sd_prior = sqrt(sum((M.mod_sizes[,1] - M.avg_model_size).^2 .* M.mod_sizes[,3]))
+  endif
 endif
 if M.prior_based_bic
   tmpm = tmpm / sum(tmpm)
@@ -2225,6 +2268,18 @@ endif
 # Models size cumulative distribution
 models_probs = mreverse(msortby(models_counter ~ idx ~ seq(1, M.post_n_models_accepted)', 1))
 M.models_probs_cum = cum(dsort(models_probs[,1]))
+
+# Compare probabilities for all distinct models occurring after burn-in.
+# Pearson correlation is invariant to positive rescaling: subtracting the
+# largest log weight avoids underflow without changing relative weights.
+scalar M.prob_corr_all = NA
+if nelem(models_counter) &gt; 1
+  matrix all_prob = models_lprob[idx]
+  all_prob = exp(all_prob - max(all_prob))
+  if max(all_prob) &gt; min(all_prob) &amp;&amp; max(models_counter) &gt; min(models_counter)
+    M.prob_corr_all = corr(models_counter, all_prob)
+  endif
+endif
 
 # We build analytical and numerical rankings
 M.Nrank = xmin(M.Nrank, M.post_n_models_accepted)

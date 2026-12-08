@@ -26,7 +26,7 @@
 	\end{quote}
 
 \begin{center}
-	\vspace*{100pt}{\Large Version 3.2}
+	\vspace*{100pt}{\Large Version 3.21}
 \end{center}
 	
 	\begin{abstract}
@@ -53,6 +53,19 @@
 	
 	\section*{Changelog}
 	\begin{description}
+		\item[3.21] Improved model prior summaries and \MCcube diagnostics:
+			\begin{itemize}[label={--}]
+				\item Prior mean, standard deviation and distribution of model size
+					for custom individual inclusion probabilities, including the case
+					where the empty model is excluded.
+				\item Numerically stable normalization of analytical model
+					probabilities, fixing the previous underflow workaround.
+				\item Separate correlations between analytical and numerical model
+					probabilities for all distinct models occurring after burn-in
+					and for models in the ranking.
+				\item New \texttt{prob\_corr\_all} and \texttt{prob\_corr\_rank}
+					entries in the result bundle.
+			\end{itemize}
 		\item[3.2] Plots refactoring and small improvements
 			\begin{itemize}[label={--}]
 				\item Enhancements in the code for plotting graphs

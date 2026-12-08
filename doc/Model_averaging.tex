@@ -153,7 +153,53 @@ of such distributions \citep[see][]{Ley_Steel_jae_2009,steel2011}:
 		we use $a = 1$ as dafault setting.
 \end{itemize}
 
-We assume that the user can specify just one hyperparameter
+\paragraph{Custom prior.}
+When individual inclusion probabilities $\psi_j$ are
+specified, let $I_j$ denote the independent Bernoulli
+indicator for the inclusion of candidate regressor $j$.
+The prior probability of model $M_r$ is then
+\begin{equation}
+    \Prob(M_r)=\prod_{j:I_j=1}\psi_j
+                  \prod_{j:I_j=0}(1-\psi_j).
+    \label{eq:custom_model_prior}
+\end{equation}
+The model size $W=\sum_{j=1}^K I_j$ follows a
+Poisson-binomial distribution with moments
+\begin{equation}
+    \E(W)=\sum_{j=1}^K\psi_j,\qquad
+    \VAR(W)=\sum_{j=1}^K\psi_j(1-\psi_j).
+    \label{eq:custom_size_moments}
+\end{equation}
+These moments exclude an always-included constant and the
+cut points of ordered response models. If the constant is
+optional, it counts as a candidate regressor.
+The probability mass function of $W$ can be computed without
+enumerating the model space by the recursion
+\begin{equation}
+    f_j(w)=(1-\psi_j)f_{j-1}(w)+\psi_j f_{j-1}(w-1),
+    \label{eq:custom_size_recursion}
+\end{equation}
+where $f_0(0)=1$ and the remaining initial or out-of-range
+probabilities are zero. The resulting distribution is
+$f_K(w)$; it is used to report the prior model size
+moments and to construct the model size distribution plot.
+If the empty model is excluded, we condition this distribution
+on $W>0$. With $q=1-\prod_{j=1}^K(1-\psi_j)$, the
+conditional moments are
+\begin{equation}
+    \E(W\mid W>0)=\frac{\E(W)}{q},\qquad
+    \VAR(W\mid W>0)=\frac{\VAR(W)+\E(W)^2}{q}
+                        -\left(\frac{\E(W)}{q}\right)^2.
+    \label{eq:custom_size_truncated_moments}
+\end{equation}
+The individual probabilities are not recalibrated to a target
+model size. For the custom prior combined with EBIC, the
+reported effective prior size distribution additionally weights
+$f_K(w)$ by the exponential of the negative EBIC log penalty
+used in model estimation, and is then renormalised.
+
+For the Binomial and Beta-binomial priors, we assume that
+the user can specify just one hyperparameter
 for the model prior, i.e., the expected model size
 $\E(W) = W^\star \in(0,K)$\label{eq:W_star_definition}.
 Our \pkg{BACE} package will automatically calculate the

@@ -133,6 +133,18 @@ function void BACE_collect_results (bundle *M, bundle *known_models,
     models_probs = mreverse(msortby(models_counter ~ idx ~ seq(1, M.post_n_models_accepted)', 1))
     M.models_probs_cum = cum(dsort(models_probs[,1]))
 
+    # Compare probabilities for all distinct models occurring after burn-in.
+    # Pearson correlation is invariant to positive rescaling: subtracting the
+    # largest log weight avoids underflow without changing relative weights.
+    scalar M.prob_corr_all = NA
+    if nelem(models_counter) > 1
+        matrix all_prob = models_lprob[idx]
+        all_prob = exp(all_prob - max(all_prob))
+        if max(all_prob) > min(all_prob) && max(models_counter) > min(models_counter)
+            M.prob_corr_all = corr(models_counter, all_prob)
+        endif
+    endif
+
     # We build analytical and numerical rankings
     M.Nrank = xmin(M.Nrank, M.post_n_models_accepted)
     models_probs = models_probs[1:M.Nrank,]

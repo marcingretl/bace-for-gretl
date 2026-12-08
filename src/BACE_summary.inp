@@ -42,11 +42,17 @@ function void BACE_summary (bundle *M)
     endif
 
     # Normalisations
-    if sum(exp(M.mod_rank_prob)) == 0
-        M.mod_rank_prob = (M.mod_rank_prob / sum(M.mod_rank_prob)) .^ -1
-    endif
-    M.mod_rank_prob = exp(M.mod_rank_prob) / sum(exp(M.mod_rank_prob))
+    # Normalise the analytical weights within the ranking (stable softmax).
+    # The numerical probabilities retain their full-chain normalisation.
+    M.mod_rank_prob = exp(M.mod_rank_prob - max(M.mod_rank_prob))
+    M.mod_rank_prob /= sum(M.mod_rank_prob)
     M.Numerical_Likelihood = M.mod_nume_prob / NORM
+    scalar M.prob_corr_rank = NA
+    if M.Nrank > 1
+        if max(M.mod_rank_prob) > min(M.mod_rank_prob) && max(M.Numerical_Likelihood) > min(M.Numerical_Likelihood)
+            M.prob_corr_rank = corr(M.Numerical_Likelihood, M.mod_rank_prob)
+        endif
+    endif
     M.Post_Results = transp(M.var_prob / NORM)
     M.bhat_avg = M.bhat_avg / NORM
     M.bvar_avg = M.bvar_avg / NORM
@@ -88,29 +94,50 @@ function void BACE_summary (bundle *M)
     M.mod_size_sd = sqrt(sum((M.mod_sizes[,1] - M.mod_size_av) .^2 .* M.mod_sizes[,2]))
     M.mod_sizes = M.mod_sizes ~ zeros(rows(M.mod_sizes),1)
     tmpm = M.mod_sizes[,3]
-    loop i=1..rows(M.mod_sizes)
-        k = M.mod_sizes[i,1]
-        factor = bincoeff(M.k,k)
-        if M.with_const != 1 && !(M.limited_y && M.ordered)
-            M.mod_sizes[i,3] = exp(M.model_prior_log[i+1])
-            if M.prior_based_bic
-                tmpm[i] = M.mod_sizes[i,3] - exp(M.model_prior_bic_log[i+1])
-            endif
-        else
-            M.mod_sizes[i,3] = exp(M.model_prior_log[i])
-            if M.prior_based_bic
-                tmpm[i] = M.mod_sizes[i,3] - exp(M.model_prior_bic_log[i])
-            endif
-        endif
-        M.mod_sizes[i,3] = M.mod_sizes[i,3] * factor
-        if M.prior_based_bic
-            tmpm[i] = tmpm[i] * factor
-        endif
-    endloop
-    if instring("none custom", M.prior_name)
-        M.mod_size_sd_prior = NA
-    else
+    if M.prior_name == "custom"
+        # The number of included regressors follows a Poisson-binomial
+        # distribution. Accumulate its PMF by convolution of Bernoulli PMFs.
+        matrix prior_size = zeros(M.k+1, 1)
+        prior_size[1] = 1
+        loop j=1..M.k
+            prior_size[2:j+1] = (1-M.psi[j])*prior_size[2:j+1] + M.psi[j]*prior_size[1:j]
+            prior_size[1] *= 1-M.psi[j]
+        endloop
+        # Condition on nonempty models if the empty model is inadmissible.
+        scalar first_size = M.mod_sizes[1,1] + 1
+        prior_size = prior_size[first_size:end]
+        M.mod_sizes[,3] = prior_size / sum(prior_size)
+        M.avg_model_size = sum(M.mod_sizes[,1] .* M.mod_sizes[,3])
         M.mod_size_sd_prior = sqrt(sum((M.mod_sizes[,1] - M.avg_model_size).^2 .* M.mod_sizes[,3]))
+        if M.prior_based_bic
+            # The EBIC contribution is an additional log penalty in estimation.
+            tmpm = M.mod_sizes[,3] .* exp(-M.model_prior_bic_log[first_size:end])
+        endif
+    else
+        loop i=1..rows(M.mod_sizes)
+            k = M.mod_sizes[i,1]
+            factor = bincoeff(M.k,k)
+            if M.with_const != 1 && !(M.limited_y && M.ordered)
+                M.mod_sizes[i,3] = exp(M.model_prior_log[i+1])
+                if M.prior_based_bic
+                    tmpm[i] = M.mod_sizes[i,3] - exp(M.model_prior_bic_log[i+1])
+                endif
+            else
+                M.mod_sizes[i,3] = exp(M.model_prior_log[i])
+                if M.prior_based_bic
+                    tmpm[i] = M.mod_sizes[i,3] - exp(M.model_prior_bic_log[i])
+                endif
+            endif
+            M.mod_sizes[i,3] = M.mod_sizes[i,3] * factor
+            if M.prior_based_bic
+                tmpm[i] = tmpm[i] * factor
+            endif
+        endloop
+        if M.prior_name == "none"
+            M.mod_size_sd_prior = NA
+        else
+            M.mod_size_sd_prior = sqrt(sum((M.mod_sizes[,1] - M.avg_model_size).^2 .* M.mod_sizes[,3]))
+        endif
     endif
     if M.prior_based_bic
         tmpm = tmpm / sum(tmpm)

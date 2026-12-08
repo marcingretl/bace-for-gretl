@@ -289,7 +289,11 @@ Posterior:
 \end{CodeOutput}
 \end{CodeChunk}
 
-Note that if we use EBIC, an additional lines labelled
+For the custom prior, the same two prior moments are reported,
+using the Poisson-binomial model size distribution described
+in Equations~\ref{eq:custom_size_moments}--\ref{eq:custom_size_truncated_moments}.
+
+Note that if we use EBIC, additional lines labelled
 \texttt{Effective Prior} are displayed, showing the moments
 of the effective prior model size distribution calculated as
 a combination of the \texttt{model\_prior} specified by
@@ -414,9 +418,8 @@ Best 12  models account for 1.0000 of mass
 \end{CodeChunk}
 
 We also print the rankings of the models, along with\label{top_ranked_models}
-the Pearson coefficient calculated for the list based
-on both the analytical and numerical probabilities of
-the models. In the case of NELS, this would be:
+probability correlation diagnostics. The ranking part of the
+historical NELS example is shown below:
 \begin{CodeChunk}\begin{CodeOutput}
 Best models ranking:
 Model 1:	0.496889
@@ -425,20 +428,40 @@ Model 3:	0.045000
 Model 4:	0.026444
 Model 5:	0.013889
 Total probability of the models in ranking (numerical): 0.974556
-
-Correlation coefficient between the analytical
-and numerical probabilities of the above models: 0.953527
 \end{CodeOutput}
 \end{CodeChunk}
 
 We return the importance of the "best models" in relation
 to the entire model space by ranking them based on MCMC
-sampling. Additionally, the program provides information
-on Pearson's correlation between the analytical and \MCcube
-posterior probabilities of the models. High correlation
-indicates the convergence of the Monte Carlo chain
-\citep{koop2003,fernandezleysteel2001b}. The "exact"
-posterior model probabilities are calculated from
+sampling. The current version additionally reports two Pearson
+correlations between the analytical and \MCcube numerical
+model probabilities: one for all distinct models occurring
+after burn-in and one restricted to the top-ranked models.
+The former uses each such model once, with its post-burn-in
+frequency (including repeated states after rejected proposals)
+and corresponding analytical weight; models merely proposed
+but never occurring after burn-in are not included.
+The latter uses only the models selected by \lstinline!Nrank!.
+
+Let $\ell_r$ be the log of the unnormalised analytical posterior
+model weight, including the model prior and the selected
+information criterion. To avoid numerical underflow, the
+analytical weights on any compared set $S$ are calculated as
+\begin{equation}
+    w_r=\exp\left(\ell_r-\max_{s\in S}\ell_s\right),
+    \qquad r\in S.
+\end{equation}
+The ranking weights are normalised within the ranking, while
+numerical probabilities remain normalised by the total number
+of post-burn-in draws. Pearson correlation is invariant to
+these positive rescalings. It is undefined if either vector
+is constant or the set contains fewer than two models; in
+such cases the diagnostic is reported as \texttt{NA}.
+High correlations provide evidence of agreement between
+analytical weights and sampling frequencies on the compared
+sets \citep{koop2003,fernandezleysteel2001b}, but do not by
+themselves establish convergence or exploration of the entire
+model space. The analytical weights are based on the
 approximations \ref{eq: BIC}--\ref{eq: EBIC}.
 \\
 \begin{CodeChunk}\begin{CodeOutput}

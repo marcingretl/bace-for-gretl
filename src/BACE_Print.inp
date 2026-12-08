@@ -51,8 +51,10 @@ function void BACE_Print (bundle *MODEL)
     endif
 
     # We set up real prior avg_model_size
-    if instring("none custom", M.prior_name)
+    if M.prior_name == "none"
         avg_model_size = NA
+    elif M.prior_name == "custom"
+        avg_model_size = M.avg_model_size
     else
         avg_model_size = sum(M.mod_sizes[,1] .* M.mod_sizes[,3])
     endif
@@ -288,8 +290,19 @@ function void BACE_Print (bundle *MODEL)
         printf "Model %d:\t%f\n", i, M.Numerical_Likelihood[i]
     endloop
     printf "Total probability of the models in ranking (numerical): %f\n\n", sumc(M.Numerical_Likelihood)
-    printf "Correlation coefficient between the analytical\n"
-    printf "and numerical probabilities of the above models: %f\n", corr(M.Numerical_Likelihood, M.mod_rank_prob)
+    printf "Correlation coefficients between analytical and numerical probabilities:\n"
+    # Old result bundles do not contain the new diagnostics. Do not silently
+    # reuse their potentially distorted analytical ranking probabilities.
+    scalar prob_corr_all = NA
+    scalar prob_corr_rank = NA
+    if inbundle(M, "prob_corr_all")
+        prob_corr_all = M.prob_corr_all
+    endif
+    if inbundle(M, "prob_corr_rank")
+        prob_corr_rank = M.prob_corr_rank
+    endif
+    printf "  All models occurring after burn-in: %f\n", prob_corr_all
+    printf "  Models in ranking: %f\n", prob_corr_rank
 
     # Contingency table
     if M.limited_y
