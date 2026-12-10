@@ -203,6 +203,35 @@ of Monte Carlo iterations (model draws) in \MCcube algorithm, where
 	\label{eq:Nrep_setup}
 \end{equation}
 
+\baceopts{string Options["mode"] = "fast"}: controls the trade-off
+between execution time and memory use, independently of the model type.
+\begin{itemize}
+    \item \lstinline!"fast"! (default): fitted values or category probabilities,
+    and, when requested, out-of-sample forecasts are cached for each newly
+    encountered specification during \MCcube.
+    \item \lstinline!"slow"!: the first pass retains model identifiers,
+    inclusion indicators, visit counts, analytical log weights, coefficient
+    estimates and their variances, but does not cache fitted values,
+    category probabilities or out-of-sample forecasts. During averaging,
+    each distinct model with a positive post-burn-in frequency is
+    re-estimated once using the same estimator, data and options; its
+    predictions are used immediately and are not accumulated in an array.
+\end{itemize}
+Both modes use the same \MCcube algorithm, the same original model weights
+and parameter estimates, and the same averaging procedure, including
+jointness, odds ratios, marginal effects and predictions when applicable.
+The slow mode checks the reproduced parameter estimates and variances
+against the original ones (including ordered-model cut points), and
+reports an error if their dimensions or missing-value patterns differ,
+or if an element differs by more than $10^{-7}(1+|a|)$, where $a$ is
+its original value. An additional fit may be required to reproduce the
+legacy fields containing the last model's individual forecast.
+No approximation to the posterior weights is introduced. Equality of
+numerical results presumes reproducible estimation of each specification.
+The slow mode reduces memory use at the expense of additional estimation;
+it still retains the compact model cache and is not memory-independent
+of the number of visited models.
+
 \baceopts{scalar Options["burn"] = 10}: percentage
 of burn-in draws in \MCcube;
 
@@ -303,7 +332,8 @@ function bundle BACE_GUI (
 	Measure (MYQ)"},
  int verbosity[1:2:2] "Verbosity",
  bool show_progress[1] "Show overall progress",
- bool do_plot[1] "Plot graphs?")
+ bool do_plot[1] "Plot graphs?",
+ int mode[0:1:0] "Execution mode" {"fast", "slow"})
 \end{lstlisting}
 
 \begin{figure}[h!]
@@ -333,6 +363,8 @@ prints information according to the \texttt{verbosity}
 settings. A detailed description of what is printed as
 output can be found in Section~\ref{sec:outputs}.
 
+
+The result bundle records the selected execution mode as \texttt{MODEL.mode}.
 
 The result bundle contains two scalar diagnostics:
 \begin{description}

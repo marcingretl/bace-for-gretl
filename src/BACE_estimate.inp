@@ -15,9 +15,11 @@
    You should have received a copy of the GNU General Public License
    along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
-function void BACE_estimate (bundle *M)
+function scalar BACE_estimate (bundle *M, const bool get_predictions[1],
+                               const bool replay[0])
     /*
-       This function estimates and forecasts drawn models.
+       This function estimates drawn models and optionally obtains predictions.
+       Replay uses the same estimator but does not calculate new MC3 weights.
     */
     matrix mod_struct_new, mod_struct_new_Y_lags, vcv
     list Y_lags
@@ -92,28 +94,35 @@ function void BACE_estimate (bundle *M)
                 printf "\nspecification dropped: "
                 eval X
             endif
-            return
+            return 0
         endif
 
-        if M.Npredict
+        if get_predictions && M.Npredict
             if M.limited_y && (M.ordered || M.multinomial)
                 fcast --out-of-sample --all-probs --quiet
             else
                 fcast --out-of-sample --quiet
             endif
             M.Yhat_predict = $fcast
-            if !M.limited_y && ESTIMATOR != "tobit"
+            if !M.limited_y && ESTIMATOR != "tobit" && ESTIMATOR != "poisson"
                 M.Yhat_predict_var = ($fcse*ols_to_mle_correct).^2 + $fcast.^2
             else
                 M.Yhat_predict_var = ones(M.Npredict)*NA
             endif
         endif
 
-        # We store yhat
-        if M.limited_y && (M.multinomial || M.ordered)
-            M.Yhat = $allprobs
-        else
-            M.Yhat = {$model.yhat}
+        # Do not materialise fitted values for the slow MC3 pass.
+        if get_predictions
+            if M.limited_y && (M.multinomial || M.ordered)
+                M.Yhat = $allprobs
+            else
+                M.Yhat = {$model.yhat}
+            endif
+        endif
+
+        # During replay the original log weights remain authoritative.
+        if replay
+            return 1
         endif
 
         # We calculate log of marginal density
@@ -142,5 +151,8 @@ function void BACE_estimate (bundle *M)
         M.bhat_tmp = {}
         M.bvar_tmp = {}
         M.lprob_new = -10^20
+        return 0
     endif
+
+    return 1
 end function

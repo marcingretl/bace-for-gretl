@@ -65,6 +65,11 @@
 					and for models in the ranking.
 				\item New \texttt{prob\_corr\_all} and \texttt{prob\_corr\_rank}
 					entries in the result bundle.
+				\item Memory-efficient execution mode (\texttt{slow}),
+					available for all supported estimators, with the original
+					\texttt{fast} mode remaining the default.
+				\item Avoided bulk copying of the model cache during
+					post-burn-in selection and ranking.
 			\end{itemize}
 		\item[3.2] Plots refactoring and small improvements
 			\begin{itemize}[label={--}]
