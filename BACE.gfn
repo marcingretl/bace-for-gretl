@@ -822,10 +822,10 @@ endif
   <param name="do_plot" type="bool" default="1">
 <description>Plot graphs?</description>
   </param>
-  <param name="mode" type="int" min="0" max="1" default="0">
+  <param name="mode" type="int" min="0" max="1" default="1">
 <description>Execution mode</description>
 <labels count="2">
-"fast" "slow" </labels>
+"fast" "lean" </labels>
   </param>
  </params>
 <code>/*
@@ -850,7 +850,7 @@ scalar Options[&quot;show_progress&quot;] = show_progress
 scalar Options[&quot;do_plot&quot;] = do_plot
 scalar Options[&quot;bic_type&quot;] = bic_type
 string Options[&quot;model_type&quot;] = ModelTypes[model_type]
-string Options[&quot;mode&quot;] = mode == 0 ? &quot;fast&quot; : &quot;slow&quot;
+string Options[&quot;mode&quot;] = mode == 0 ? &quot;fast&quot; : &quot;lean&quot;
 
 RES = BACE(@Y_name, X_list, Options)
 
@@ -2120,7 +2120,7 @@ if nelem(X) &gt; 0 || M.limited_y &amp;&amp; M.ordered
     endif
   endif
 
-  # Do not materialise fitted values for the slow MC3 pass.
+  # Do not materialise fitted values for the lean MC3 pass.
   if get_predictions
     if M.limited_y &amp;&amp; (M.multinomial || M.ordered)
       M.Yhat = $allprobs
@@ -2378,7 +2378,7 @@ loop i=1..nelem(models_counter)
     Replay.bvar_tmp = {}
     fit_ok = BACE_estimate(&amp;Replay, 1, 1)
     if !fit_ok || !nelem(Replay.Yhat)
-      funcerr &quot;BACE: could not reproduce fitted values in slow mode&quot;
+      funcerr &quot;BACE: could not reproduce fitted values in lean mode&quot;
     endif
     # Compare the complete estimates, including ordered cut points.
     # Fail rather than mix predictions from a materially different fit
@@ -2386,19 +2386,19 @@ loop i=1..nelem(models_counter)
     matrix saved_estimates = models_estimates[model_id]
     matrix replay_estimates = Replay.bhat_tmp ~ Replay.bvar_tmp
     if rows(saved_estimates) != rows(replay_estimates) || cols(saved_estimates) != cols(replay_estimates)
-      funcerr &quot;BACE: inconsistent replay coefficient dimensions in slow mode&quot;
+      funcerr &quot;BACE: inconsistent replay coefficient dimensions in lean mode&quot;
     endif
     if nelem(saved_estimates)
       matrix saved_vec = vec(saved_estimates)
       matrix replay_vec = vec(replay_estimates)
       matrix valid = ok(saved_vec)
       if sum(abs(valid - ok(replay_vec)))
-        funcerr &quot;BACE: inconsistent missing estimates in slow mode&quot;
+        funcerr &quot;BACE: inconsistent missing estimates in lean mode&quot;
       endif
       if sum(valid)
         matrix err_vec = selifr(replay_vec, valid) - selifr(saved_vec, valid)
         if max(abs(err_vec) ./ (1 + abs(selifr(saved_vec, valid)))) &gt; 1.0e-7
-          funcerr &quot;BACE: replay coefficients or variances differ from MC3 in slow mode&quot;
+          funcerr &quot;BACE: replay coefficients or variances differ from MC3 in lean mode&quot;
         endif
       endif
     endif
@@ -2621,7 +2621,7 @@ if !fast &amp;&amp; M.Npredict &amp;&amp; last_fitted_model &amp;&amp; !restored
   Replay.k_new = last_fitted_model == M.Nrep+1 ? initial_k : sum(Replay.mod_struct_new)
   fit_ok = BACE_estimate(&amp;Replay, 1, 1)
   if !fit_ok
-    funcerr &quot;BACE: could not reproduce the last forecast in slow mode&quot;
+    funcerr &quot;BACE: could not reproduce the last forecast in lean mode&quot;
   endif
   M.Yhat_predict = Replay.Yhat_predict
   M.Yhat_predict_var = Replay.Yhat_predict_var
@@ -3050,20 +3050,20 @@ if inbundle(UserOpts, &quot;plotspec&quot;) &amp;&amp; typeof(UserOpts[&quot;plo
   err += sprintf(&quot;plotspec must be a string, is: %s&quot;, typestr(typeof(UserOpts[&quot;plotspec&quot;])))
 endif
 
-# Execution mode is a string; keep the existing behaviour as the default.
+# Execution mode is a string; default to the memory-efficient lean mode.
 if inbundle(UserOpts, &quot;mode&quot;)
   if typeof(UserOpts[&quot;mode&quot;]) != 4
-    return &quot;mode must be a string (fast or slow)&quot;
+    return &quot;mode must be a string (lean or fast)&quot;
   endif
   UserOpts[&quot;mode&quot;] = tolower(UserOpts[&quot;mode&quot;])
-  if UserOpts[&quot;mode&quot;] != &quot;fast&quot; &amp;&amp; UserOpts[&quot;mode&quot;] != &quot;slow&quot;
-    return &quot;Unknown mode: valid options are fast and slow&quot;
+  if UserOpts[&quot;mode&quot;] != &quot;lean&quot; &amp;&amp; UserOpts[&quot;mode&quot;] != &quot;fast&quot;
+    return &quot;Unknown mode: valid options are lean and fast&quot;
   endif
 endif
 
 # template bundle with default values
 string Options[&quot;model_type&quot;] = &quot;linear&quot;
-string Options[&quot;mode&quot;] = &quot;fast&quot;
+string Options[&quot;mode&quot;] = &quot;lean&quot;
 scalar Options[&quot;bic_type&quot;] = 2
 scalar Options[&quot;model_prior&quot;] = model_prior_tmp
 scalar Options[&quot;with_const&quot;] = 1

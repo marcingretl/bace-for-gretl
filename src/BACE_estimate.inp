@@ -111,7 +111,7 @@ function scalar BACE_estimate (bundle *M, const bool get_predictions[1],
             endif
         endif
 
-        # Do not materialise fitted values for the slow MC3 pass.
+        # Do not materialise fitted values for the lean MC3 pass.
         if get_predictions
             if M.limited_y && (M.multinomial || M.ordered)
                 M.Yhat = $allprobs

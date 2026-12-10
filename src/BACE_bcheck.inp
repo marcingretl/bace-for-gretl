@@ -143,20 +143,20 @@ function string BACE_bcheck (bundle UserOpts,
         err += sprintf("plotspec must be a string, is: %s", typestr(typeof(UserOpts["plotspec"])))
     endif
 
-    # Execution mode is a string; keep the existing behaviour as the default.
+    # Execution mode is a string; default to the memory-efficient lean mode.
     if inbundle(UserOpts, "mode")
         if typeof(UserOpts["mode"]) != 4
-            return "mode must be a string (fast or slow)"
+            return "mode must be a string (lean or fast)"
         endif
         UserOpts["mode"] = tolower(UserOpts["mode"])
-        if UserOpts["mode"] != "fast" && UserOpts["mode"] != "slow"
-            return "Unknown mode: valid options are fast and slow"
+        if UserOpts["mode"] != "lean" && UserOpts["mode"] != "fast"
+            return "Unknown mode: valid options are lean and fast"
         endif
     endif
 
     # template bundle with default values
     string Options["model_type"] = "linear"
-    string Options["mode"] = "fast"
+    string Options["mode"] = "lean"
     scalar Options["bic_type"] = 2
     scalar Options["model_prior"] = model_prior_tmp
     scalar Options["with_const"] = 1

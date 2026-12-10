@@ -78,6 +78,12 @@ BACE_Plot(&res)
 
 The `BACE()` function returns a gretl bundle, allowing results to be saved, inspected, printed, or plotted later. The `model_type="probit"` setting selects probit estimation; gretl distinguishes binary and ordered responses according to the dependent variable.
 
+Starting with BACE 3.21, the default execution mode (`mode="lean"`)
+reduces memory use by recomputing model predictions during averaging.
+Use `mode="fast"` to cache predictions during MC³ instead, trading higher
+memory use for potentially shorter execution time. Both modes use the
+same posterior weights and model-averaging procedure.
+
 ## Public functions
 
 | Function | Purpose |

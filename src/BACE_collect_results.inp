@@ -219,7 +219,7 @@ function void BACE_collect_results (bundle *M, bundle *known_models,
             Replay.bvar_tmp = {}
             fit_ok = BACE_estimate(&Replay, 1, 1)
             if !fit_ok || !nelem(Replay.Yhat)
-                funcerr "BACE: could not reproduce fitted values in slow mode"
+                funcerr "BACE: could not reproduce fitted values in lean mode"
             endif
             # Compare the complete estimates, including ordered cut points.
             # Fail rather than mix predictions from a materially different fit
@@ -227,19 +227,19 @@ function void BACE_collect_results (bundle *M, bundle *known_models,
             matrix saved_estimates = models_estimates[model_id]
             matrix replay_estimates = Replay.bhat_tmp ~ Replay.bvar_tmp
             if rows(saved_estimates) != rows(replay_estimates) || cols(saved_estimates) != cols(replay_estimates)
-                funcerr "BACE: inconsistent replay coefficient dimensions in slow mode"
+                funcerr "BACE: inconsistent replay coefficient dimensions in lean mode"
             endif
             if nelem(saved_estimates)
                 matrix saved_vec = vec(saved_estimates)
                 matrix replay_vec = vec(replay_estimates)
                 matrix valid = ok(saved_vec)
                 if sum(abs(valid - ok(replay_vec)))
-                    funcerr "BACE: inconsistent missing estimates in slow mode"
+                    funcerr "BACE: inconsistent missing estimates in lean mode"
                 endif
                 if sum(valid)
                     matrix err_vec = selifr(replay_vec, valid) - selifr(saved_vec, valid)
                     if max(abs(err_vec) ./ (1 + abs(selifr(saved_vec, valid)))) > 1.0e-7
-                        funcerr "BACE: replay coefficients or variances differ from MC3 in slow mode"
+                        funcerr "BACE: replay coefficients or variances differ from MC3 in lean mode"
                     endif
                 endif
             endif
@@ -462,7 +462,7 @@ function void BACE_collect_results (bundle *M, bundle *known_models,
         Replay.k_new = last_fitted_model == M.Nrep+1 ? initial_k : sum(Replay.mod_struct_new)
         fit_ok = BACE_estimate(&Replay, 1, 1)
         if !fit_ok
-            funcerr "BACE: could not reproduce the last forecast in slow mode"
+            funcerr "BACE: could not reproduce the last forecast in lean mode"
         endif
         M.Yhat_predict = Replay.Yhat_predict
         M.Yhat_predict_var = Replay.Yhat_predict_var
