@@ -1,7 +1,7 @@
-gretl version 2026e
-Current session: 2026-11-09 14:06
+gretl version 2026e-git
+Current session: 2026-12-10 09:11
 
-BACE 3.2, 2026-11-09 (Marcin Błażejowski, Jacek Kwiatkowski)
+BACE 3.21, 2026-12-10 (Marcin Błażejowski, Jacek Kwiatkowski)
 
 BACE setup:           done!
 MC3 setup:            done!
@@ -12,6 +12,7 @@ Collecting results:
 Summarizing:          done!
 ----------------------------------
 Model type: intreg
+Execution mode: lean
 Constant type: Always
 Prior: Binomial
 Prior average model size: 2.500000
@@ -79,8 +80,9 @@ Model 4:	0.102444
 Model 5:	0.066889
 Total probability of the models in ranking (numerical): 0.761222
 
-Correlation coefficient between the analytical
-and numerical probabilities of the above models: 0.967259
+Correlation coefficients between analytical and numerical probabilities:
+  All models occurring after burn-in: 0.983328
+  Models in ranking: 0.967259
 
 Best specifications (MLE estimates for intreg model):
 ----------------------------------
@@ -135,4 +137,4 @@ Model 5: HBIC: 777.461361, posterior probability: 0.066889
 
 ----------------------------------
 
-Total execution time: 0.58 sec.
+Total execution time: 0.47 sec.

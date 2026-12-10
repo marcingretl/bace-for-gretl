@@ -76,6 +76,9 @@ function void BACE_Print (bundle *MODEL)
     printf "\n"
     print "----------------------------------"
     printf "Model type: %s\n", model_type
+    if inbundle(M, "mode")
+        printf "Execution mode: %s\n", M.mode
+    endif
     if ESTIMATOR == "tobit"
         printf "   left bound: %f\n", M.low
         printf "   right bound: %f\n", M.high

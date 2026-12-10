@@ -1,7 +1,7 @@
-gretl version 2026e
-Current session: 2026-11-09 12:58
+gretl version 2026e-git
+Current session: 2026-12-10 09:12
 
-BACE 3.2, 2026-11-09 (Marcin Błażejowski, Jacek Kwiatkowski)
+BACE 3.21, 2026-12-10 (Marcin Błażejowski, Jacek Kwiatkowski)
 
 BACE setup:           done!
 MC3 setup:            done!
@@ -12,6 +12,7 @@ Collecting results:
 Summarizing:          done!
 ----------------------------------
 Model type: tobit
+Execution mode: lean
    left bound: 0.000000
    right bound: 800.000000
 Constant type: Always
@@ -78,8 +79,9 @@ Model 3:	0.021667
 Model 4:	0.007000
 Total probability of the models in ranking (numerical): 1.000000
 
-Correlation coefficient between the analytical
-and numerical probabilities of the above models: 0.884898
+Correlation coefficients between analytical and numerical probabilities:
+  All models occurring after burn-in: 0.999962
+  Models in ranking: 0.999962
 
 Best specifications (MLE estimates for tobit model):
 ----------------------------------
@@ -124,4 +126,4 @@ Model 4: HBIC: 2106.876767, posterior probability: 0.007000
 
 ----------------------------------
 
-Total execution time: 0.49 sec.
+Total execution time: 0.53 sec.

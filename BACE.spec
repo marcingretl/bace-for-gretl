@@ -1,7 +1,7 @@
 author = Marcin Błażejowski, Jacek Kwiatkowski
 email = marcin@gretlconference.org
 version = 3.21
-date = 2026-12-08
+date = 2026-12-10
 description = Bayesian Averaging of Classical Estimates (BACE) procedure
 tags = C20 C52
 min-version = 2026a

@@ -1,5 +1,5 @@
-gretl version 2026e
-Current session: 2026-11-09 12:58
+gretl version 2026e-git
+Current session: 2026-12-10 09:12
 
 #######################################################
 #   https://sourceforge.net/projects/bma-for-gretl/   #
@@ -13,7 +13,7 @@ observations range: 1 to 25
 Listing 5 variables:
   0) const      1) valadd     2) capital    3) labor      4) nfirm    
 
-BACE 3.2, 2026-11-09 (Marcin Błażejowski, Jacek Kwiatkowski)
+BACE 3.21, 2026-12-10 (Marcin Błażejowski, Jacek Kwiatkowski)
 
 BACE setup:           done!
 MC3 setup:            done!
@@ -24,9 +24,10 @@ Collecting results:
 Summarizing:          done!
 ----------------------------------
 Model type: linear
+Execution mode: lean
 Constant type: Always
 Prior: custom
-Prior average model size: NA
+Prior average model size: 1.500000
 Significance level for the initial model: 0.600000
 Bayesian information criterion used: HBIC
 Data transformation: none
@@ -49,8 +50,8 @@ The initial model: ols, dependent variable: valadd
 ----------------------------------
 
 Prior:
-	average model size: NA
-	standard deviation: NA
+	average model size: 1.500000
+	standard deviation: 0.866025
 Posterior:
 	average model size: 2.653556
 	standard deviation: 0.477003
@@ -86,8 +87,9 @@ Model 3:	0.002222
 Model 4:	0.000778
 Total probability of the models in ranking (numerical): 0.999444
 
-Correlation coefficient between the analytical
-and numerical probabilities of the above models: 0.999846
+Correlation coefficients between analytical and numerical probabilities:
+  All models occurring after burn-in: 0.999867
+  Models in ranking: 0.999846
 ----------------------------------
 
 Posterior joint probability of variables:
@@ -141,4 +143,3 @@ Model 4: HBIC: 323.721760, posterior probability: 0.000778
   nfirm        1.16926      0.137844     8.482    2.20e-17 ***
 
 ----------------------------------
-

@@ -139,7 +139,7 @@ jointness analysis; possible values are: 0---none,
 1---DW1 (Doppelhofer-Weeks Measure 1), 2---DW2 (Doppelhofer-Weeks Measure 2),
 3---LS1 (Ley-Steel Measure 1), 4---LS2 (Ley-Steel Measure 2),
 5---SM (Strachan Measure), 6---YQ (Yule's Q Measure),
-7---YQM (Modified Yule's Q Measure)
+7---MYQ (Modified Yule's Q Measure)
 (see Section~\ref{sec:jointness_measures});
 
 \baceopts{scalar Options["alpha"] = alpha_tmp}: the significance
@@ -156,8 +156,10 @@ takes the following values:
 \end{equation}
 
 \baceopts{scalar Options["Nrank"] = 5}:
-the number of top-ranked models to be printed, as
-described on page \pageref{top_ranked_models}; this also
+the requested number of top-ranked models to be printed (the default
+is capped according to the number of candidate regressors and lag terms,
+$\min(2^{k+\texttt{y\_lag}-1},5)$). See page
+\pageref{top_ranked_models}. This also
 defines the subset used for the ranking-specific probability
 correlation, but does not restrict the full-chain correlation;
 
@@ -187,7 +189,7 @@ model, which sets the left bound in censoring;
 
 \baceopts{scalar Options["high"] = NA}: applicable only
 for \gretlcmd{tobit} model; this option controls tobit's
-\gretlcmd{--rlimit} flag for setting right bound in truncation;
+\gretlcmd{--rlimit} flag for setting the right censoring bound;
 
 \baceopts{scalar Options["Nrep"] = Nrep}: the total number
 of Monte Carlo iterations (model draws) in \MCcube algorithm, where
@@ -202,6 +204,42 @@ of Monte Carlo iterations (model draws) in \MCcube algorithm, where
 	\right.
 	\label{eq:Nrep_setup}
 \end{equation}
+
+\baceopts{string Options["mode"] = "lean"}: controls the trade-off
+between execution time and memory use, independently of the model type.
+The argument is a case-insensitive string; the only supported values
+are \lstinline!"lean"! and \lstinline!"fast"!.
+\begin{itemize}
+    \item \lstinline!"fast"!: fitted values or category probabilities,
+    and, when requested, out-of-sample forecasts are cached for each newly
+    encountered specification during \MCcube.
+    \item \lstinline!"lean"! (default): the first pass retains model identifiers,
+    inclusion indicators, visit counts, analytical log weights, coefficient
+    estimates and their variances, but does not cache fitted values,
+    category probabilities or out-of-sample forecasts. During averaging,
+    each distinct model with a positive post-burn-in frequency is
+    re-estimated once using the same estimator, data and options; its
+    predictions are used immediately and are not accumulated in an array.
+\end{itemize}
+Both modes use the same \MCcube algorithm, the same original model weights
+and parameter estimates, and the same averaging procedure, including
+jointness, odds ratios, marginal effects and predictions when applicable.
+The lean mode checks the reproduced parameter estimates and variances
+against the original ones (including ordered-model cut points), and
+reports an error if their dimensions or missing-value patterns differ,
+or if an element differs by more than $10^{-7}(1+|a|)$, where $a$ is
+its original value. An additional fit may be required to reproduce the
+legacy fields containing the last model's individual forecast.
+No approximation to the posterior weights is introduced. Equality of
+numerical results presumes reproducible estimation of each specification.
+The lean mode avoids storing observation-level predictions for every
+visited specification. It is therefore particularly useful for large
+samples, discrete models with many response categories, and long
+\MCcube runs. It still retains the compact model cache and is not
+memory-independent of the number of visited models. The additional
+estimation may increase execution time, so the fast mode remains
+available when memory is ample. See Section~\ref{sec:execution_modes}
+for a practical comparison.
 
 \baceopts{scalar Options["burn"] = 10}: percentage
 of burn-in draws in \MCcube;
@@ -240,11 +278,16 @@ described on page \pageref{sec:bace_plots}, where
 	\right.
 	\label{eq:do_plot_setup}
 \end{equation}
+Both \lstinline!show_progress! and \lstinline!do_plot! also default
+to 1 when the gretl4py plotting backend (\texttt{gp-executor}) is detected.
 
-\baceopts{scalar Options["plotspec"] = ""} (an empty string):
+\baceopts{string Options["plotspec"] = ""} (an empty string):
 this parameter controls a way of plots are created and takes
 the following values:
 \begin{itemize}
+    \item \lstinline!""! (default): display in GUI mode or when the
+        gretl4py plotting backend is detected; otherwise write
+        time-stamped \texttt{.plt} files in CLI mode;
 	\item \lstinline!"display"!: this is redundant in GUI usage,
 		but enables sending plots to the screen when running
 		\texttt{gretlcli},
@@ -267,7 +310,11 @@ categories based on the type of numbers they can take:
 		\lstinline!data_trans!, \lstinline!bic_type!.
 	\item Booleans: \lstinline!show_progress!, \lstinline!do_plot!.
 	\item Scalars: \lstinline!avg_model_size!, \lstinline!alpha!,
-		\lstinline!binary_threshold!, \lstinline!psi!, and \lstinline!a!.
+		\lstinline!binary_threshold!, \lstinline!gamma!, \lstinline!low!,
+        \lstinline!high!, and \lstinline!a!.
+    \item Scalars or matrices: \lstinline!psi!.
+    \item Strings: \lstinline!mode!, \lstinline!plotspec!, and
+        the string alternatives for overloadable options.
 \end{enumerate}
 
 
@@ -278,19 +325,20 @@ that the package is already installed, to access the GUI,
 one should navigate to File $\rightarrow$ Function packages
 $\rightarrow$ On local machine, and select \pkg{BACE}.
 Figure~\ref{fig:Main window for BACE}
-presents \pkg{BACE} GUI window with default settings.
+shows the \pkg{BACE} 3.21 GUI window. The \texttt{Execution mode}
+control defaults to \texttt{lean}; the model prior defaults to Binomial.
 
 The \cmd{BACE\_GUI()} function is a wrapper for the
 \cmd{BACE()} function, and its signature is as follows:
 \begin{lstlisting}
 function bundle BACE_GUI (
- int model_type[1:5:1] "Model type" {"logit", "probit",
+ int model_type[1:6:1] "Model type" {"logit", "probit",
  	"mlogit", "poisson", "tobit", "linear"},
  series Y "Dependent variable",
- list X_list[null] "List of independent variables (X)",
+ list X_list "List of independent variables (X)",
  int with_const[0:2:1] "Constant in model" {"Never",
  	"Always", "Can be dropped"},
- int model_prior[0:2:2] "Model prior" {"none",
+ int model_prior[0:2:1] "Model prior" {"none",
  	"Binomial", "Beta-Binomial"},
  int bic_type[1:4:2] "Bayesian information criterion"
  	{"BIC", "HBIC", "IBIC", "EBIC"},
@@ -303,13 +351,14 @@ function bundle BACE_GUI (
 	Measure (MYQ)"},
  int verbosity[1:2:2] "Verbosity",
  bool show_progress[1] "Show overall progress",
- bool do_plot[1] "Plot graphs?")
+ bool do_plot[1] "Plot graphs?",
+ int mode[0:1:1] "Execution mode" {"fast", "lean"})
 \end{lstlisting}
 
 \begin{figure}[h!]
 	\centering
 	\includegraphics[width=0.7\columnwidth, keepaspectratio]{PNG/BACE_main_window}
-	\caption{The \pkg{BACE} GUI window interface.} 
+	\caption{The \pkg{BACE} 3.21 GUI window interface.} 
 	\label{fig:Main window for BACE}
 \end{figure}
 
@@ -333,6 +382,8 @@ prints information according to the \texttt{verbosity}
 settings. A detailed description of what is printed as
 output can be found in Section~\ref{sec:outputs}.
 
+
+The result bundle records the selected execution mode as \texttt{MODEL.mode}.
 
 The result bundle contains two scalar diagnostics:
 \begin{description}
@@ -399,18 +450,34 @@ function void BACE_Plot (const bundle *MODEL)
 \end{lstlisting}
 This function takes as an argument a reference to the
 \lstinline!MODEL! bundle with \pkg{BACE} results and
-plots graphs according to the \lstinline!do_plot! setting,
-which includes the Prior model probabilities, model size
-distributions (Prior and Posterior), CDF of model size,
-predictive results (if forecasts are generated), and two
-heatmaps with variables inclusions and jointness results.
-In non-GUI mode (when \lstinline!$sysinfo["gui_mode"]! == 0),
-plots are generated as scripts for \texttt{gnuplot}%
-\footnote{See \url{http://www.gnuplot.info} for additional
-	information.} program and saved on a disk in path
-specified under \gretlcmd{\$workdir} entry. Names of
-generated files are either specified by user with
-\lstinline!Options["plotspec"]! or have their base set
-to \lstinline!strftime($now[1], "%Y%m%d%H%M%S")!.
-Example graphs are presented on
-Figures~\ref{fig:NELS_model_size}-\ref{fig:NELS_inclusions}.
+produces graphs appropriate for the model type and available results:
+\begin{itemize}
+    \item model size distributions (prior and posterior), and the
+        cumulative posterior probability mass of the ranked models;
+    \item prior model probabilities, or prior versus posterior inclusion
+        probabilities for the custom prior;
+    \item heatmaps of variable inclusion in the ranking and, when requested,
+        jointness;
+    \item fitted versus actual values for continuous responses (except
+        interval regression), or a classification heatmap for discrete
+        responses;
+    \item predictive results when \lstinline!Npredict! is positive.
+\end{itemize}
+The automatic call from \cmd{BACE()} requires both nonzero
+\lstinline!verbosity! and \lstinline!do_plot!. An explicit call to
+\cmd{BACE\_Plot()} does not require \lstinline!do_plot! to be set.
+For saved results, use the corresponding dataset and sample.
+The output destination is controlled by \lstinline!plotspec!.
+When \cmd{BACE()} returns, this temporary option is removed from
+the result bundle; set it again to select the destination for a
+subsequent explicit plot call, for example:
+\begin{lstlisting}
+res.plotspec = "NELS.png"
+BACE_Plot(&res)
+\end{lstlisting}
+The package inserts a plot-specific suffix before the extension:
+\texttt{-MSD}, \texttt{-CDF}, \texttt{-MPD}, \texttt{-PIP},
+\texttt{-Jointness}, \texttt{-fitted} or \texttt{-predict}.
+Not every plot is available for every model or result bundle.
+Example graphs are presented in
+Figures~\ref{fig:NELS_model_size}--\ref{fig:NELS_inclusions}.

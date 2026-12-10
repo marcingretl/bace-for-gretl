@@ -189,8 +189,8 @@ function void BACE_Plot (const bundle *MODEL)
         # to be worked out
     else
         # Continuous dependent variable: actual vs fitted
-        idx = 1 + nelem({MODEL.Y}) - nelem(MODEL.Yhat)
-        plotmat = {MODEL.Y}[idx:end] ~ MODEL.Yhat
+        idx = 1 + rows(MODEL.Y_mat) - rows(MODEL.Yhat)
+        plotmat = MODEL.Y_mat[idx:end] ~ MODEL.Yhat
 
         title = defarray("actual", "fitted")
         cnameset(plotmat, title)
@@ -230,7 +230,7 @@ function void BACE_Plot (const bundle *MODEL)
             plot_title = "Predictive results"
             bars = MODEL.prediction[,2] ~ zeros(MODEL.Npredict, 1)
         else
-            plot_title = "Predictive results (with +/- one standard deviations as bars)"
+            plot_title = "Predictive results (with +/- one standard deviation as bars)"
             bars = MODEL.prediction[,2:3]
         endif
         bars_b = _(bandmat=bars, factor=1, style="bars")
@@ -252,7 +252,7 @@ function void BACE_Plot (const bundle *MODEL)
             options band=bars_b
             printf "set title \"%s\"", plot_title
             printf "set xlabel \"%s\"", "Observation"
-            printf "set xtics %s", xtics
+            printf "set xtics %s rotate by -45", xtics
         end plot --output="@output"
         error = $error
         if error

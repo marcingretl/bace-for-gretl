@@ -1,7 +1,7 @@
-gretl version 2026e
-Current session: 2026-11-09 12:57
+gretl version 2026e-git
+Current session: 2026-12-10 09:12
 
-BACE 3.2, 2026-11-09 (Marcin Błażejowski, Jacek Kwiatkowski)
+BACE 3.21, 2026-12-10 (Marcin Błażejowski, Jacek Kwiatkowski)
 
 BACE setup:           done!
 MC3 setup:            done!
@@ -12,6 +12,7 @@ Collecting results:
 Summarizing:          done!
 ----------------------------------
 Model type: logit
+Execution mode: lean
 Constant type: Always
 Prior: none
 Prior average model size: NA
@@ -113,8 +114,9 @@ Model 4:	0.026667
 Model 5:	0.025778
 Total probability of the models in ranking (numerical): 0.172333
 
-Correlation coefficient between the analytical
-and numerical probabilities of the above models: 0.999267
+Correlation coefficients between analytical and numerical probabilities:
+  All models occurring after burn-in: 0.973718
+  Models in ranking: 0.999267
 
 ----------------------------------
 
@@ -215,10 +217,11 @@ Model 5: HBIC: 229.452650, posterior probability: 0.025778
 
 ----------------------------------
 
-Total execution time: 0.81 sec.
+Total execution time: 0.69 sec.
 
 ----------------------------------
 Model type: logit
+Execution mode: lean
 Constant type: Always
 Prior: none
 Prior average model size: NA
@@ -320,8 +323,9 @@ Model 4:	0.026667
 Model 5:	0.025778
 Total probability of the models in ranking (numerical): 0.172333
 
-Correlation coefficient between the analytical
-and numerical probabilities of the above models: 0.999267
+Correlation coefficients between analytical and numerical probabilities:
+  All models occurring after burn-in: 0.973718
+  Models in ranking: 0.999267
 
 ----------------------------------
 
@@ -431,9 +435,10 @@ Collecting results:
 Summarizing:          done!
 ----------------------------------
 Model type: logit
+Execution mode: lean
 Constant type: Always
 Prior: custom
-Prior average model size: NA
+Prior average model size: 4.500000
 Significance level for the initial model: 0.600000
 Bayesian information criterion used: HBIC
 Data transformation: none
@@ -462,8 +467,8 @@ The initial model: logit, dependent variable: low
 ----------------------------------
 
 Prior:
-	average model size: NA
-	standard deviation: NA
+	average model size: 4.500000
+	standard deviation: 1.284523
 Posterior:
 	average model size: 4.836556
 	standard deviation: 1.339344
@@ -544,8 +549,9 @@ Model 4:	0.029111
 Model 5:	0.028889
 Total probability of the models in ranking (numerical): 0.153000
 
-Correlation coefficient between the analytical
-and numerical probabilities of the above models: 0.683801
+Correlation coefficients between analytical and numerical probabilities:
+  All models occurring after burn-in: 0.974010
+  Models in ranking: 0.683801
 
 ----------------------------------
 
@@ -645,5 +651,4 @@ Model 5: HBIC: 236.383619, posterior probability: 0.028889
 
 ----------------------------------
 
-Total execution time: 0.65 sec.
-
+Total execution time: 0.58 sec.

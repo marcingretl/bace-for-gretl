@@ -1,7 +1,7 @@
-gretl version 2026e
-Current session: 2026-11-09 12:56
+gretl version 2026e-git
+Current session: 2026-12-10 09:10
 
-BACE 3.2, 2026-11-09 (Marcin Błażejowski, Jacek Kwiatkowski)
+BACE 3.21, 2026-12-10 (Marcin Błażejowski, Jacek Kwiatkowski)
 
 BACE setup:           done!
 MC3 setup:            done!
@@ -12,6 +12,7 @@ Collecting results:
 Summarizing:          done!
 ----------------------------------
 Model type: linear
+Execution mode: lean
 Constant type: Can be dropped
 Prior: Binomial
 Prior average model size: 10.000000
@@ -118,8 +119,9 @@ Model 19:	0.001408
 Model 20:	0.001388
 Total probability of the models in ranking (numerical): 0.041336
 
-Correlation coefficient between the analytical
-and numerical probabilities of the above models: 0.944684
+Correlation coefficients between analytical and numerical probabilities:
+  All models occurring after burn-in: 0.965052
+  Models in ranking: 0.944684
 
 ----------------------------------
 
@@ -371,8 +373,4 @@ Model 20: HBIC: -475.157576, posterior probability: 0.001388
 
 ----------------------------------
 
-In regard to function BACE_Plot (package BACE):
-Warning: Deprecated --band syntax: please use the current syntax
-as described in the help for the 'gnuplot' command
-
-Analysis took 14.81 sec.
+Analysis took 8.54 sec.

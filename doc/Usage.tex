@@ -44,14 +44,10 @@ characteristics of this dataset.
 \end{table}
 
 We assume analysis for ordered probit model for \texttt{psechoice} with
-default values of \pkg{BACE} parameters. The only
-non-default setting will be jointness analysis by
+the default settings for this estimator, including the lean execution
+mode. For the jointness illustration below, we additionally select
 modified Yule's~Q Measure (Equation~\ref{YqM_jointness}).
-A very minimal code would be as follows%
-\footnote{Total execution time on Debian bookworm/sid machine
-	with 4 Intel Core i7-8550U CPU @1.80GHz and 16~GB RAM with
-	gretl compiled by gcc 12.2.0 and linked against libopenblas
-	0.3.21 took $\approx$~8 sec.}:
+A minimal script is as follows:
 \begin{lstlisting}
 include BACE.gfn
 open nels.gdt --frompkg=BACE --quiet
@@ -61,10 +57,9 @@ list X = 2..14
 res = BACE(psechoice, X, _(model_type="probit", do_joint="myq"))
 \end{lstlisting}\label{sc:initial_script_example}
 The above example consists of 5 lines and is rather
-self-explained. In the first line we call
-\lstinline!open! command to load NELS dataset from
-\texttt{nels.gdt} file. In the second line we load
-\pkg{BACE} package (using \lstinline!include! command).
+self-explained. In the first line we load the
+\pkg{BACE} package using \lstinline!include!. In the second line
+we open the NELS dataset from \texttt{nels.gdt}.
 The third line contains definition of seed for
 pseudo-random number generator. In the fourth line
 we define gretl's \lstinline!list X! which includes independent
@@ -93,7 +88,7 @@ opts["do_joint"] = "myq"
 res = BACE(psechoice, X, opts)
 \end{lstlisting}
 On contrary, the corresponding "big call", i.e. setting
-all possible parameters manually, would be as follows:
+the main analysis and output parameters explicitly, would be as follows:
 \begin{lstlisting}
 bundle opts = defbundle("model_prior", 1, \
   "avg_model_size", 6.5, "alpha", 0.6, "Nrank", 5, \
@@ -101,8 +96,8 @@ bundle opts = defbundle("model_prior", 1, \
   "burn", 10, "verbosity", 2, "show_progress", 1, \
   "do_plot", 1, "model_type", 3, "with_const", 0, \
   "bic_type", 2, "data_trans", 0, "gamma", 0.5, \
-  "binary_threshold", 0.5, "low", NA, "high", 0, \
-  "plotspec", "display")
+  "binary_threshold", 0.5, "low", 0, "high", NA, \
+  "mode", "lean", "plotspec", "display")
 
 res = BACE(psechoice, X, opts)
 \end{lstlisting}
@@ -115,7 +110,7 @@ res = BACE(psechoice, X, _(model_prior=1, \
   verbosity=2, show_progress=1, do_plot=1,\
   model_type=3, with_const=0, bic_type=2, \
   data_trans=0, gamma=0.5, binary_threshold=0.5, \
-  low=NA, high=0, plotspec="display"))
+  low=0, high=NA, mode="lean", plotspec="display"))
 \end{lstlisting}
 Since some parameters in option bundle are over-loadable
 (see information in~\ref{sec:over-loadable_options}),
@@ -127,14 +122,14 @@ res = BACE(psechoice, X, \
   Nrep=10^4, burn=10, verbosity=2, show_progress=1, \
   do_plot=1, model_type="probit", with_const="never", \
   bic_type="hbic", data_trans="none", gamma=0.5, \
-  binary_threshold=0.5, low=NA, high=0, \
+  binary_threshold=0.5, low=0, high=NA, mode="lean", \
   plotspec="display"))
 \end{lstlisting}
 Note that since we are using an ordered probit model here,
 some of the options mentioned above are redundant and as
 such are not even considered. Those are:
 \begin{itemize}
-	\item \texttt{hyperparameter}, used only for EBIC
+	\item \texttt{gamma}, used only for EBIC
 		(Equation~\ref{eq: EBIC}),
 	\item \texttt{binary\_threshold}, used only for
 		binary \gretlcmd{logit} or \gretlcmd{probit} models,
@@ -146,9 +141,9 @@ Results from \pkg{BACE} are described in Section~\ref{sec:outputs}.
 Suppose we want to calculate Doppelhofer-Weeks Measure (DW1)
 instead of already computed Modified Yule's Q Measure (MYQ).
 Since the type of jointness measure is controlled by
-\lstinline!do_join! field in the result bundle, the only
-thing we have to do is to set the value of \lstinline!do_join!
-to 1 (or "dw1") and produce \pkg{BACE} results again.
+\lstinline!do_joint! field in the result bundle, the only
+thing we have to do is to set the value of \lstinline!do_joint!
+to 1 and produce \pkg{BACE} results again.
 The code should be as follows:
 \begin{lstlisting}
 res["do_joint"] = 1
@@ -162,6 +157,58 @@ it is only an option method - it does not offer
 an option to set all possible package parameters.
 See Section~\ref{sec:BACE_GUI()} for details.
 
+
+\subsection{Choosing the execution mode}\label{sec:execution_modes}
+Starting with version 3.21, the memory-efficient \lstinline!"lean"!
+mode is the default in both the scripting and GUI interfaces.
+The option does not change the statistical model or the \MCcube
+sampling procedure. To select the alternative explicitly, set
+\lstinline!mode="fast"!. For example, with the NELS data and
+regressor list defined above:
+\begin{lstlisting}
+set seed 1000000
+bundle res_lean = BACE(psechoice, X, _(model_type="probit"))
+set seed 1000000
+bundle res_fast = BACE(psechoice, X, \
+  _(model_type="probit", mode="fast"))
+\end{lstlisting}
+Resetting the random seed before each call allows the same sampling
+sequence to be used. The result-bundle entry \lstinline!mode!
+records which execution mode was selected. For performance comparisons,
+run each mode in a separate process and keep the data, options, seed
+and computational environment unchanged.
+
+Table~\ref{tab:mode_benchmark} illustrates the trade-off in a
+single-process ordered-logit application with 1,526 usable observations,
+71 candidate regressors, 100,000 \MCcube iterations, 10,000 burn-in
+iterations and 9,845 distinct models occurring after burn-in.
+Both runs used the same Linux virtual machine, gretl 2026e-git and
+OpenBLAS 0.3.34. Peak resident set size (RSS) and elapsed wall-clock
+time were measured using GNU \texttt{time -v}. This benchmark was
+conducted during development of version 3.21, before the
+memory-efficient mode was renamed from \texttt{slow} to \texttt{lean}.
+\begin{table}[htbp]
+    \centering
+    \caption{Execution-mode comparison for an ordered-logit application.}
+    \label{tab:mode_benchmark}
+    \begin{tabular}{lrr}\hline\hline
+        & \texttt{fast} & \texttt{lean}\\\hline
+        Elapsed time (s) & 1448.14 & 1555.08\\
+        Peak RSS (MiB) & 9693.50 & 165.59\\\hline
+    \end{tabular}
+\end{table}
+Peak RSS decreased by 98.29\% (a factor of approximately 58.5),
+while elapsed time increased by 7.38\%. The printed statistical
+results agreed exactly, excluding execution metadata and timing.
+These measurements describe this particular application, not a
+universal speed or memory ratio. The number of distinct visited
+models and the cost of individual fits will affect the trade-off.
+The development regression suite (\texttt{tests/memory\_regression.inp}
+in the source tree) exercises 22 configurations, including all supported
+estimators, alternative constant settings and forecasts. It checks the
+default mode, numerical agreement between modes (element-wise tolerance
+$10^{-7}(1+|a|)$ for reference value $a$, with exact comparisons for model counts and numerical model
+frequencies) and the presence of the compared result-bundle entries.
 
 \subsection{Output}\label{sec:outputs}
 The output from the \pkg{BACE} package can be split into
@@ -187,6 +234,7 @@ This information includes the number of visited and accepted
 models. The first part of the printed results is as follows:
 \begin{CodeChunk}\begin{CodeOutput}
 Model type: ordered probit
+Execution mode: lean
 Constant type: Never (with cut points)
 Prior: Binomial
 Prior average model size: 6.500000
@@ -239,19 +287,19 @@ The initial model: ordered probit, dependent variable: psechoice
            coefficient   std. error       z       p-value 
 ----------------------------------------------------------
 hscath      0.348616     0.0664749       5.244   1.57e-07  ***
-hsrural    -0.187616     0.0352009      -5.330   9.83e-08  ***
+hsrural    -0.187616     0.0352010      -5.330   9.83e-08  ***
 grades     -0.229958     0.00825797    -27.85    1.18e-170 ***
 faminc      0.00782622   0.000519981    15.05    3.40e-51  ***
 famsiz     -0.0510152    0.0120154      -4.246   2.18e-05  ***
 parsome     0.323895     0.0401926       8.059   7.72e-16  ***
 parcoll     0.684446     0.0487883      14.03    1.04e-44  ***
-asian       0.102519     0.0623079       1.645   0.0999    *
-hispan      0.153188     0.0545347       2.809   0.0050    ***
+asian       0.102519     0.0623080       1.645   0.0999    *
+hispan      0.153188     0.0545346       2.809   0.0050    ***
 black       0.261885     0.0575335       4.552   5.32e-06  ***
 grants      0.792064     0.0403978      19.61    1.36e-85  ***
 loans       1.09411      0.0524522      20.86    1.26e-96  ***
-cut1       -1.67948      0.0921330     -18.23    3.05e-74  ***
-cut2       -0.523737     0.0902467      -5.803   6.50e-09  ***
+cut1       -1.67948      0.0921333     -18.23    3.05e-74  ***
+cut2       -0.523737     0.0902469      -5.803   6.50e-09  ***
 \end{CodeOutput}
 \end{CodeChunk}
 
@@ -335,7 +383,7 @@ In ordered probit and logit models, the values of the
 cut points are used to measure the effects of the
 regressors on the dependent variable. In the \pkg{BACE}
 approach, we have their average estimates based on
-the total model space.
+the models occurring after burn-in.
 \begin{CodeChunk}
 \begin{CodeOutput}
                 Mean       Std.Dev.
@@ -392,6 +440,18 @@ asterisk denotes a discrete change, \emph{not} statistical
 significance. Each row of category-specific AMEs sums to
 zero, apart from rounding error.
 
+The distributed NELS ordered-probit example also reports category-specific
+AMEs. The following two rows are taken from its version 3.21 output:
+\begin{CodeChunk}\begin{CodeOutput}
+Posterior average marginal effects (model averaged):
+            PIP       P(Y=1)       P(Y=2)       P(Y=3)
+loans*  1.000000    -0.172600    -0.121357     0.293957
+grades  1.000000     0.046270     0.012288    -0.058557
+\end{CodeOutput}
+\end{CodeChunk}
+The binary-logit example \texttt{logit.inp} provides a further
+reproducible illustration, with ORs, AMEs and two model-prior settings.
+
 The AMEs are unconditional with respect to model inclusion:
 models excluding a given regressor contribute an effect of
 zero. The OR is averaged on its original scale, with the
@@ -419,7 +479,7 @@ Best 12  models account for 1.0000 of mass
 
 We also print the rankings of the models, along with\label{top_ranked_models}
 probability correlation diagnostics. The ranking part of the
-historical NELS example is shown below:
+NELS example in version 3.21 is shown below:
 \begin{CodeChunk}\begin{CodeOutput}
 Best models ranking:
 Model 1:	0.496889
@@ -428,6 +488,10 @@ Model 3:	0.045000
 Model 4:	0.026444
 Model 5:	0.013889
 Total probability of the models in ranking (numerical): 0.974556
+
+Correlation coefficients between analytical and numerical probabilities:
+  All models occurring after burn-in: 0.992021
+  Models in ranking: 0.988213
 \end{CodeOutput}
 \end{CodeChunk}
 
@@ -484,10 +548,12 @@ In this case, it offers a concise summary, enabling us to
 evaluate the accuracy of our model's prediction of
 \texttt{psechoice}. We collect individual results and
 calculate all combinations of predicted and actual values
-based on the total model space. 
+using the post-burn-in sampling frequencies. 
 
-The joint probability  and jointness  analysis for the current
-example should appear as follows:
+The following joint probability and jointness excerpts illustrate the
+NELS analysis with \lstinline!do_joint="myq"! explicitly enabled.
+The distributed \texttt{BACE\_sample.inp} uses the default
+\lstinline!do_joint=0!, so its accompanying output omits these tables.
 
 \begin{CodeChunk}\begin{CodeOutput}
 Posterior joint probability of variables:
@@ -539,7 +605,7 @@ inferences for the model  coefficients in the columns labeled
 \texttt{coefficient}, \texttt{std. error}, \texttt{z} statistics,
 and \texttt{p-value}. Additionally, it provides the type of
 information criterion used (in this case, \texttt{HBIC}) and the
-explanatory power (represented by the \texttt{posterior probability}).
+estimated posterior probability of each ranked model.
 Note that in case of a multinomial \gretlcmd{logit},
 the output of model estimates is multiplied as many times
 as the number of cases of dependent variable minus 1.
@@ -548,7 +614,7 @@ Best specifications (MLE estimates for ordered probit model):
 ----------------------------------
 
 Model 1: HBIC: 9951.109701, posterior probability: 0.496889
-coefficient   std. error       z       p-value 
+           coefficient   std. error       z       p-value 
 ----------------------------------------------------------
 hscath      0.342363     0.0663763       5.158   2.50e-07  ***
 hsrural    -0.196331     0.0348047      -5.641   1.69e-08  ***
@@ -559,10 +625,10 @@ parsome     0.324538     0.0401778       8.078   6.61e-16  ***
 parcoll     0.691747     0.0485812      14.24    5.25e-46  ***
 hispan      0.142987     0.0541899       2.639   0.0083    ***
 black       0.253508     0.0573134       4.423   9.73e-06  ***
-grants      0.792533     0.0403953      19.62    1.05e-85  ***
+grants      0.792533     0.0403952      19.62    1.05e-85  ***
 loans       1.09204      0.0524286      20.83    2.36e-96  ***
-cut1       -1.68766      0.0919964     -18.34    3.63e-75  ***
-cut2       -0.532211     0.0900963      -5.907   3.48e-09  ***
+cut1       -1.68766      0.0919963     -18.34    3.63e-75  ***
+cut2       -0.532211     0.0900962      -5.907   3.48e-09  ***
 \end{CodeOutput}
 \end{CodeChunk}
 
@@ -648,7 +714,7 @@ probability in the model space.
 The final two figures depict a heatmap of jointness analysis
 and highlight the explanatory variables identified in the
 top 5 most probable models. In the current example, the
-jointness analysis employs the default measure, modified
+jointness analysis employs the explicitly selected measure, modified
 Yule's Q (Equation \ref{YqM_jointness}). It is easily observed
 that there is a high complementarity between the most relevant
 variables. On the other hand, two variables (\texttt{female}

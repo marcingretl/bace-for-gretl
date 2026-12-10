@@ -1,7 +1,7 @@
-gretl version 2026e
-Current session: 2026-11-09 12:53
+gretl version 2026e-git
+Current session: 2026-12-10 09:09
 
-BACE 3.2, 2026-11-09 (Marcin Błażejowski, Jacek Kwiatkowski)
+BACE 3.21, 2026-12-10 (Marcin Błażejowski, Jacek Kwiatkowski)
 
 BACE setup:           done!
 MC3 setup:            done!
@@ -12,6 +12,7 @@ Collecting results:
 Summarizing:          done!
 ----------------------------------
 Model type: linear
+Execution mode: lean
 Constant type: Always
 Prior: Binomial
 Prior average model size: 7.000000
@@ -159,8 +160,9 @@ Model 19:	0.001645
 Model 20:	0.001640
 Total probability of the models in ranking (numerical): 0.061655
 
-Correlation coefficient between the analytical
-and numerical probabilities of the above models: 0.994169
+Correlation coefficients between analytical and numerical probabilities:
+  All models occurring after burn-in: 0.991895
+  Models in ranking: 0.994169
 ----------------------------------
 
 Posterior joint probability of variables:
@@ -576,4 +578,4 @@ Model 20: BIC: 205.689994, posterior probability: 0.001640
 
 ----------------------------------
 
-Total execution time: 117.20 sec.
+Total execution time: 59.98 sec.

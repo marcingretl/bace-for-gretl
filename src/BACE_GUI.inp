@@ -27,7 +27,8 @@ function bundle BACE_GUI (
       "Strachan Measure (SM)", "Yule's Q Measure (YQ)", "Modified Yule's Q Measure (MYQ)"},
       int verbosity[1:2:2] "Verbosity",
       bool show_progress[1] "Show overall progress",
-      bool do_plot[1] "Plot graphs?")
+      bool do_plot[1] "Plot graphs?",
+      int mode[0:1:1] "Execution mode" {"fast", "lean"})
 
     /*
        GUI-based function to carry out BACE analysis.
@@ -51,6 +52,7 @@ function bundle BACE_GUI (
     scalar Options["do_plot"] = do_plot
     scalar Options["bic_type"] = bic_type
     string Options["model_type"] = ModelTypes[model_type]
+    string Options["mode"] = mode == 0 ? "fast" : "lean"
 
     RES = BACE(@Y_name, X_list, Options)
 

@@ -17,4 +17,3 @@ UKM1 = BACE(m, UKM1_GUM, _(y_lag=4, with_const=2, \
   model_prior="binomial", bic_type="hbic", \
   Nrank=20, Npredict=16, Nrep=500000, burn=50))
 printf "\nAnalysis took %.2f sec.\n", $stopwatch
-

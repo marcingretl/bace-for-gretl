@@ -36,3 +36,4 @@ set stopwatch
 RES = BACE(low, X, _(model_type="logit", psi=priorIP, \
  bic_type="hbic", do_joint="myq", binary_threshold=0.6))
 printf "Total execution time: %.2f sec.\n\n\n\n", $stopwatch
+BACE_Plot(&RES)

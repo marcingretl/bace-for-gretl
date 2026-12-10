@@ -1,0 +1,180 @@
+# BACE 3.21: fast/lean regression checks.
+# Copy this file into the package's trunk directory and run:
+#   OMP_NUM_THREADS=1 gretlcli -b BACE_3.21_memory_regression.inp
+# Set only_case to a case name to isolate a failing configuration.
+# No plots, no GUI, no package installation required.
+
+set verbose off
+include ../library_BACE.inp
+
+function void compare_matrix (const matrix A, const matrix B, const string key)
+    if rows(A) != rows(B) || cols(A) != cols(B)
+        string msg = sprintf("Dimension mismatch: %s", key)
+        funcerr "@msg"
+    endif
+    if nelem(A)
+        matrix av = vec(A)
+        matrix bv = vec(B)
+        matrix mask = ok(av)
+        if sum(abs(mask - ok(bv)))
+            string msg = sprintf("Missing-value mismatch: %s", key)
+            funcerr "@msg"
+        endif
+        if sum(mask)
+            matrix aa = selifr(av, mask)
+            matrix bb = selifr(bv, mask)
+            scalar relerr = max(abs(aa - bb) ./ (1 + abs(aa)))
+            if relerr > 1.0e-7
+                string msg = sprintf("Numerical mismatch: %s (%.9g)", key, relerr)
+                funcerr "@msg"
+            endif
+        endif
+    endif
+end function
+
+function void compare_bundle (const bundle A, const bundle B)
+    strings mkeys = defarray("Post_Results", "IncProbs", "mod_sizes", \
+      "models_probs_cum", "models_probs_cdf", "models_probs_percents", \
+      "mod_rank_prob", "Numerical_Likelihood", "Yhat", "Yhat_index", \
+      "contingency", "jointness_m", "oddsratios", "marginal_effects", \
+      "marginal_effects_type", "cuts_avg", "prediction", "Yhat_avg", \
+      "Yhat_var_avg", "Yhat_predict", "Yhat_predict_var")
+    strings skeys = defarray("post_n_models", "post_n_models_accepted", \
+      "Nrank", "Nrep", "Nburn", "n_drop_draws", "mod_size_av", \
+      "mod_size_sd", "avg_model_size", "mod_size_sd_prior", \
+      "prob_corr_all", "prob_corr_rank", "correctly_predicted")
+    strings akeys = defarray("mod_rank", "mod_rank_estimates", \
+      "mod_rank_bic", "mod_rank_cuts_estimates")
+    loop j=1..nelem(mkeys)
+        string key = mkeys[j]
+        if inbundle(A, key) != inbundle(B, key)
+            string msg = sprintf("Missing result field: %s", key)
+            funcerr "@msg"
+        endif
+        if inbundle(A, key)
+            compare_matrix(A[key], B[key], key)
+        endif
+    endloop
+    loop j=1..nelem(skeys)
+        string key = skeys[j]
+        if inbundle(A, key) != inbundle(B, key)
+            string msg = sprintf("Missing scalar result field: %s", key)
+            funcerr "@msg"
+        endif
+        if inbundle(A, key)
+            compare_matrix({A[key]}, {B[key]}, key)
+        endif
+    endloop
+    loop j=1..nelem(akeys)
+        string key = akeys[j]
+        if inbundle(A, key) != inbundle(B, key)
+            string msg = sprintf("Missing rank field: %s", key)
+            funcerr "@msg"
+        endif
+        if inbundle(A, key)
+            matrices arank = A[key]
+            matrices brank = B[key]
+            if nelem(arank) != nelem(brank)
+                string msg = sprintf("Ranking length mismatch: %s", key)
+                funcerr "@msg"
+            endif
+            loop i=1..nelem(arank)
+                string lab = sprintf("%s[%d]", key, i)
+                compare_matrix(arank[i], brank[i], lab)
+            endloop
+        endif
+    endloop
+    if A.do_joint
+        compare_matrix(BACE_jointness_measure(A), BACE_jointness_measure(B), "jointness measure")
+    endif
+    # The cumulative frequencies and the numerical ranking must also agree
+    # exactly, not just within the tolerance for estimated parameters.
+    if max(abs(A.models_probs_cum - B.models_probs_cum)) > 0 || max(abs(A.Numerical_Likelihood - B.Numerical_Likelihood)) > 0
+        funcerr "Different post-burn-in model frequencies in fast and lean modes"
+    endif
+    # These are integer counts, not approximate quantities.
+    if A.post_n_models != B.post_n_models || A.post_n_models_accepted != B.post_n_models_accepted || A.n_drop_draws != B.n_drop_draws
+        funcerr "Different model counts in fast and lean modes"
+    endif
+end function
+
+function void test_case (const string label, list Y, list X, bundle opts, const string only_case)
+    if strlen(only_case) && label != only_case
+        return
+    endif
+    printf "\n========== %s ==========\n", label
+    opts.Nrep = 10000
+    opts.burn = 10
+    opts.Nrank = 4
+    opts.do_joint = "myq"
+    opts.do_plot = 0
+    opts.show_progress = 0
+    opts.verbosity = 0
+    opts.model_prior = "custom"
+    opts.psi = 0.5
+    set seed 123456789
+    set stopwatch
+    # Omit mode deliberately: the default must be lean.
+    bundle A = BACE(Y, X, opts)
+    scalar tlean = $stopwatch
+    opts.mode = "fast"
+    set seed 123456789
+    set stopwatch
+    bundle B = BACE(Y, X, opts)
+    scalar tfast = $stopwatch
+    if A.mode != "lean" || B.mode != "fast"
+        funcerr "Incorrect execution mode in result bundle"
+    endif
+    compare_bundle(B, A)
+    printf "\nPASS %s: fast %.3f s; lean %.3f s\n", label, tfast, tlean
+end function
+
+# Simulated, non-collinear regressors and several dependent-variable types.
+nulldata 500
+string only_case = ""
+set seed 982143
+series x1 = normal()
+series x2 = normal()
+series xd = normal() > 0
+series z = 0.8*x1 - 0.6*x2 + 0.5*xd + normal()
+series y_linear = z
+series y_binary = z > 0
+series y_ordered = 1 + (z > -1.5) + (z > -0.5) + (z > 0.5) + (z > 1.5)
+series y_count = y_ordered - 1
+series y_tobit = z > 0 ? z : 0
+series lo = z - 0.25
+series hi = z + 0.25
+list X = x1 x2 xd
+list Yi = lo hi
+
+# Baseline checks for every currently supported estimator and link type.
+test_case("linear", y_linear, X, _(model_type="linear"), only_case)
+test_case("logit_binary", y_binary, X, _(model_type="logit"), only_case)
+test_case("probit_binary", y_binary, X, _(model_type="probit"), only_case)
+test_case("logit_ordered", y_ordered, X, _(model_type="logit"), only_case)
+test_case("probit_ordered", y_ordered, X, _(model_type="probit"), only_case)
+test_case("poisson", y_count, X, _(model_type="poisson"), only_case)
+test_case("tobit", y_tobit, X, _(model_type="tobit"), only_case)
+test_case("intreg", Yi, X, _(model_type="intreg", alpha=1), only_case)
+test_case("mlogit", y_ordered, X, _(model_type="mlogit"), only_case)
+
+# Additional tests for constants and forecasting, using the existing
+# estimator-specific forecasting implementation rather than new formulas.
+test_case("linear_no_const", y_linear, X, _(model_type="linear", with_const=0), only_case)
+test_case("linear_optional_const", y_linear, X, _(model_type="linear", with_const=2), only_case)
+test_case("linear_forecast", y_linear, X, _(model_type="linear", Npredict=20), only_case)
+test_case("logit_binary_forecast", y_binary, X, _(model_type="logit", Npredict=20), only_case)
+test_case("probit_binary_forecast", y_binary, X, _(model_type="probit", Npredict=20), only_case)
+test_case("logit_ordered_forecast", y_ordered, X, _(model_type="logit", Npredict=20), only_case)
+test_case("probit_ordered_forecast", y_ordered, X, _(model_type="probit", Npredict=20), only_case)
+test_case("poisson_forecast", y_count, X, _(model_type="poisson", Npredict=20), only_case)
+test_case("tobit_forecast", y_tobit, X, _(model_type="tobit", Npredict=20), only_case)
+test_case("intreg_forecast", Yi, X, _(model_type="intreg", alpha=1, Npredict=20), only_case)
+test_case("mlogit_forecast", y_ordered, X, _(model_type="mlogit", Npredict=20), only_case)
+
+# Dynamic models are supported for linear time series.
+setobs 1 1990 --time-series
+test_case("linear_dynamic", y_linear, X, _(model_type="linear", y_lag=2), only_case)
+test_case("linear_dynamic_forecast", y_linear, X, _(model_type="linear", y_lag=2, Npredict=20), only_case)
+
+printf "\nCompleted selected fast/lean regression checks.\n"

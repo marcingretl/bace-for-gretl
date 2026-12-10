@@ -3,7 +3,7 @@
 <gretl-function-package name="BACE" minver="2026a" lives-in-subdir="true">
 <author email="marcin@gretlconference.org">Marcin Błażejowski, Jacek Kwiatkowski</author>
 <version>3.21</version>
-<date>2026-12-08</date>
+<date>2026-12-10</date>
 <description>Bayesian Averaging of Classical Estimates (BACE) procedure</description>
 <tags>C20 C52</tags>
 <label>BACE</label>
@@ -183,6 +183,9 @@ endif
 printf &quot;\n&quot;
 print &quot;----------------------------------&quot;
 printf &quot;Model type: %s\n&quot;, model_type
+if inbundle(M, &quot;mode&quot;)
+  printf &quot;Execution mode: %s\n&quot;, M.mode
+endif
 if ESTIMATOR == &quot;tobit&quot;
   printf &quot;   left bound: %f\n&quot;, M.low
   printf &quot;   right bound: %f\n&quot;, M.high
@@ -705,8 +708,8 @@ elif MODEL.estimator == &quot;intreg&quot;
   # to be worked out
 else
   # Continuous dependent variable: actual vs fitted
-  idx = 1 + nelem({MODEL.Y}) - nelem(MODEL.Yhat)
-  plotmat = {MODEL.Y}[idx:end] ~ MODEL.Yhat
+  idx = 1 + rows(MODEL.Y_mat) - rows(MODEL.Yhat)
+  plotmat = MODEL.Y_mat[idx:end] ~ MODEL.Yhat
 
   title = defarray(&quot;actual&quot;, &quot;fitted&quot;)
   cnameset(plotmat, title)
@@ -746,7 +749,7 @@ if MODEL.Npredict
     plot_title = &quot;Predictive results&quot;
     bars = MODEL.prediction[,2] ~ zeros(MODEL.Npredict, 1)
   else
-    plot_title = &quot;Predictive results (with +/- one standard deviations as bars)&quot;
+    plot_title = &quot;Predictive results (with +/- one standard deviation as bars)&quot;
     bars = MODEL.prediction[,2:3]
   endif
   bars_b = _(bandmat=bars, factor=1, style=&quot;bars&quot;)
@@ -768,7 +771,7 @@ if MODEL.Npredict
     options band=bars_b
     printf &quot;set title \&quot;%s\&quot;&quot;, plot_title
     printf &quot;set xlabel \&quot;%s\&quot;&quot;, &quot;Observation&quot;
-    printf &quot;set xtics %s&quot;, xtics
+    printf &quot;set xtics %s rotate by -45&quot;, xtics
   end plot --output=&quot;@output&quot;
   error = $error
   if error
@@ -778,7 +781,7 @@ endif
 </code>
 </gretl-function>
 <gretl-function name="BACE_GUI" type="bundle" pkg-role="gui-main">
- <params count="10">
+ <params count="11">
   <param name="model_type" type="int" min="1" max="6" default="1">
 <description>Model type</description>
 <labels count="6">
@@ -819,6 +822,11 @@ endif
   <param name="do_plot" type="bool" default="1">
 <description>Plot graphs?</description>
   </param>
+  <param name="mode" type="int" min="0" max="1" default="1">
+<description>Execution mode</description>
+<labels count="2">
+"fast" "lean" </labels>
+  </param>
  </params>
 <code>/*
 GUI-based function to carry out BACE analysis.
@@ -842,6 +850,7 @@ scalar Options[&quot;show_progress&quot;] = show_progress
 scalar Options[&quot;do_plot&quot;] = do_plot
 scalar Options[&quot;bic_type&quot;] = bic_type
 string Options[&quot;model_type&quot;] = ModelTypes[model_type]
+string Options[&quot;mode&quot;] = mode == 0 ? &quot;fast&quot; : &quot;lean&quot;
 
 RES = BACE(@Y_name, X_list, Options)
 
@@ -2011,12 +2020,15 @@ percentage += progress
 flush
 </code>
 </gretl-function>
-<gretl-function name="BACE_estimate" type="void" private="1">
- <params count="1">
+<gretl-function name="BACE_estimate" type="scalar" private="1">
+ <params count="3">
   <param name="M" type="bundleref"/>
+  <param name="get_predictions" type="bool" default="1" const="true"/>
+  <param name="replay" type="bool" default="0" const="true"/>
  </params>
 <code>/*
-This function estimates and forecasts drawn models.
+This function estimates drawn models and optionally obtains predictions.
+Replay uses the same estimator but does not calculate new MC3 weights.
 */
 matrix mod_struct_new, mod_struct_new_Y_lags, vcv
 list Y_lags
@@ -2091,28 +2103,35 @@ if nelem(X) &gt; 0 || M.limited_y &amp;&amp; M.ordered
       printf &quot;\nspecification dropped: &quot;
       eval X
     endif
-    return
+    return 0
   endif
 
-  if M.Npredict
+  if get_predictions &amp;&amp; M.Npredict
     if M.limited_y &amp;&amp; (M.ordered || M.multinomial)
       fcast --out-of-sample --all-probs --quiet
     else
       fcast --out-of-sample --quiet
     endif
     M.Yhat_predict = $fcast
-    if !M.limited_y &amp;&amp; ESTIMATOR != &quot;tobit&quot;
+    if !M.limited_y &amp;&amp; ESTIMATOR != &quot;tobit&quot; &amp;&amp; ESTIMATOR != &quot;poisson&quot;
       M.Yhat_predict_var = ($fcse*ols_to_mle_correct).^2 + $fcast.^2
     else
       M.Yhat_predict_var = ones(M.Npredict)*NA
     endif
   endif
 
-  # We store yhat
-  if M.limited_y &amp;&amp; (M.multinomial || M.ordered)
-    M.Yhat = $allprobs
-  else
-    M.Yhat = {$model.yhat}
+  # Do not materialise fitted values for the lean MC3 pass.
+  if get_predictions
+    if M.limited_y &amp;&amp; (M.multinomial || M.ordered)
+      M.Yhat = $allprobs
+    else
+      M.Yhat = {$model.yhat}
+    endif
+  endif
+
+  # During replay the original log weights remain authoritative.
+  if replay
+    return 1
   endif
 
   # We calculate log of marginal density
@@ -2141,17 +2160,22 @@ else
   M.bhat_tmp = {}
   M.bvar_tmp = {}
   M.lprob_new = -10^20
+  return 0
 endif
+
+return 1
 </code>
 </gretl-function>
 <gretl-function name="BACE_collect_results" type="void" private="1">
- <params count="8">
+ <params count="10">
   <param name="M" type="bundleref"/>
   <param name="known_models" type="bundleref"/>
   <param name="models_counter" type="matrixref"/>
   <param name="models_lprob" type="matrixref"/>
   <param name="models_estimates" type="matricesref"/>
   <param name="models_structure" type="matricesref"/>
+  <param name="initial_k" type="scalar" const="true"/>
+  <param name="last_fitted_model" type="scalar" const="true"/>
   <param name="models_forecasts" type="matricesref" optional="true"/>
   <param name="models_yhat" type="matricesref" optional="true"/>
  </params>
@@ -2160,8 +2184,16 @@ Function collects results from MC3 experiment.
 */
 BACE_print_status(&quot;Collecting results&quot;, 0)
 matrix idx, var_idx, bhat, bvar, mod_struct, models_probs, tmp_var_idx
-matrices models_structure_rank, models_estimates_rank, cuts_estimates, cuts_estimates_rank
-scalar nr, mod_struct_sum
+matrix model_estimates, model_cuts, model_yhat, model_forecast
+scalar nr, mod_struct_sum, model_id
+scalar fast = M.mode == &quot;fast&quot;
+scalar fit_ok
+scalar restored_last_forecast = 0
+# Isolate all replay-only changes from the original MC3 state and results.
+bundle Replay
+if !fast
+  Replay = M
+endif
 scalar weight = 0
 scalar with_const = 0
 scalar yhat_shift = 0
@@ -2243,27 +2275,12 @@ if M.with_const == 0 &amp;&amp; !(M.limited_y &amp;&amp; M.ordered)
 endif
 known_models = defbundle()
 
-# We select objects for accepted models only
+# Keep the original model IDs: slicing arrays of matrices creates copies.
+# Only compact the inexpensive frequency vector.  The accepted model IDs
+# retain the original iteration order, including the initial model.
 idx = selifr(seq(1, M.Nrep+1)', models_counter .&gt; 0)
 M.post_n_models_accepted = nelem(idx)
 models_counter = models_counter[idx]
-models_estimates = models_estimates[idx]
-models_structure = models_structure[idx]
-if M.Npredict
-  models_forecasts = models_forecasts[idx]
-endif
-models_yhat = models_yhat[idx]
-if M.limited_y &amp;&amp; M.ordered
-  cuts_estimates = array(nelem(models_counter))
-  loop i=1..nelem(models_counter)
-    cuts_estimates[i] = models_estimates[i][end-M.cuts+1:end,]
-    if rows(models_estimates[i]) &gt; M.cuts
-      models_estimates[i] = models_estimates[i][1:end-M.cuts,]
-    else
-      models_estimates[i] = {}
-    endif
-  endloop
-endif
 
 # Models size cumulative distribution
 models_probs = mreverse(msortby(models_counter ~ idx ~ seq(1, M.post_n_models_accepted)', 1))
@@ -2286,16 +2303,20 @@ M.Nrank = xmin(M.Nrank, M.post_n_models_accepted)
 models_probs = models_probs[1:M.Nrank,]
 M.mod_nume_prob = models_probs[,1]
 M.mod_rank_prob = models_lprob[models_probs[,2]]
-models_structure_rank = models_structure[models_probs[,3]]
-models_estimates_rank = models_estimates[models_probs[,3]]
-if M.limited_y &amp;&amp; M.ordered
-  cuts_estimates_rank = cuts_estimates[models_probs[,3]]
-endif
-
 # We restore estimates for models in ranking
 loop i=1..M.Nrank
   var_idx = {}
-  mod_struct = models_structure_rank[i]
+  model_id = models_probs[i,2]
+  mod_struct = models_structure[model_id]
+  model_estimates = models_estimates[model_id]
+  if M.limited_y &amp;&amp; M.ordered
+    model_cuts = model_estimates[end-M.cuts+1:end,]
+    if rows(model_estimates) &gt; M.cuts
+      model_estimates = model_estimates[1:end-M.cuts,]
+    else
+      model_estimates = {}
+    endif
+  endif
   M.mod_rank[i] = mod_struct
   if M.with_const == 1
     var_idx = { 1 } ~ selifc(M.var_numbers2[2,], mod_struct)
@@ -2304,18 +2325,18 @@ loop i=1..M.Nrank
       var_idx = selifc(M.var_numbers2[2,], mod_struct) - 1
     endif
   endif
-  if nelem(models_estimates_rank[i])
+  if nelem(model_estimates)
     if M.model_type == &quot;mlogit&quot;
       var_idx = transp(mshape(var_idx', yvals*nelem(var_idx), 1))
     endif
-    M.mod_rank_estimates[i] = models_estimates_rank[i][,1] ~ sqrt(models_estimates_rank[i][,2]) ~ transp(var_idx)
+    M.mod_rank_estimates[i] = model_estimates[,1] ~ sqrt(model_estimates[,2]) ~ transp(var_idx)
     if M.model_prior == 3
       M.mod_rank_bic[i] = -2 * (M.mod_rank_prob[i] - sum(mod_struct ? log(M.psi) : log(1-M.psi)))
     else
       M.mod_rank_bic[i] = -2 * (M.mod_rank_prob[i] - M.model_prior_log[sum(mod_struct)+1])
     endif
     if M.limited_y &amp;&amp; M.ordered
-      M.mod_rank_cuts_estimates[i] = cuts_estimates_rank[i][,1] ~ sqrt(cuts_estimates_rank[i][,2])
+      M.mod_rank_cuts_estimates[i] = model_cuts[,1] ~ sqrt(model_cuts[,2])
     endif
   endif
 endloop
@@ -2329,8 +2350,74 @@ if M.show_progress
 endif
 loop i=1..nelem(models_counter)
   weight = models_counter[i]
-  mod_struct = models_structure[i]
+  model_id = idx[i]
+  mod_struct = models_structure[model_id]
   mod_struct_sum = sum(mod_struct)
+  model_estimates = models_estimates[model_id]
+  if M.limited_y &amp;&amp; M.ordered
+    model_cuts = model_estimates[end-M.cuts+1:end,]
+    if rows(model_estimates) &gt; M.cuts
+      model_estimates = model_estimates[1:end-M.cuts,]
+    else
+      model_estimates = {}
+    endif
+  endif
+  if fast
+    model_yhat = models_yhat[model_id]
+    if M.Npredict
+      model_forecast = models_forecasts[model_id]
+    endif
+  else
+    # Re-estimate only a distinct model with a positive post-burn-in
+    # frequency. Use the original structure and estimation sample.
+    # Keep the MC3 coefficients and weights for all posterior moments.
+    Replay.mod_struct_new = mod_struct
+    Replay.k_new = model_id == M.Nrep+1 ? initial_k : mod_struct_sum
+    Replay.Yhat = {}
+    Replay.bhat_tmp = {}
+    Replay.bvar_tmp = {}
+    fit_ok = BACE_estimate(&amp;Replay, 1, 1)
+    if !fit_ok || !nelem(Replay.Yhat)
+      funcerr &quot;BACE: could not reproduce fitted values in lean mode&quot;
+    endif
+    # Compare the complete estimates, including ordered cut points.
+    # Fail rather than mix predictions from a materially different fit
+    # with the coefficients stored during MC3.
+    matrix saved_estimates = models_estimates[model_id]
+    matrix replay_estimates = Replay.bhat_tmp ~ Replay.bvar_tmp
+    if rows(saved_estimates) != rows(replay_estimates) || cols(saved_estimates) != cols(replay_estimates)
+      funcerr &quot;BACE: inconsistent replay coefficient dimensions in lean mode&quot;
+    endif
+    if nelem(saved_estimates)
+      matrix saved_vec = vec(saved_estimates)
+      matrix replay_vec = vec(replay_estimates)
+      matrix valid = ok(saved_vec)
+      if sum(abs(valid - ok(replay_vec)))
+        funcerr &quot;BACE: inconsistent missing estimates in lean mode&quot;
+      endif
+      if sum(valid)
+        matrix err_vec = selifr(replay_vec, valid) - selifr(saved_vec, valid)
+        if max(abs(err_vec) ./ (1 + abs(selifr(saved_vec, valid)))) &gt; 1.0e-7
+          funcerr &quot;BACE: replay coefficients or variances differ from MC3 in lean mode&quot;
+        endif
+      endif
+    endif
+    model_yhat = Replay.Yhat
+    if M.Npredict
+      # Follow the same rule used by the fast cache, including the
+      # treatment of empty models in the existing forecast code.
+      model_forecast = {}
+      if Replay.k_new
+        model_forecast = Replay.Yhat_predict ~ Replay.Yhat_predict_var
+      endif
+      # Preserve the legacy scratch fields in the returned bundle.
+      if model_id == last_fitted_model
+        M.Yhat_predict = Replay.Yhat_predict
+        M.Yhat_predict_var = Replay.Yhat_predict_var
+        restored_last_forecast = 1
+      endif
+    endif
+  endif
 
   # We set up vector with variables IDs
   if M.with_const == 1
@@ -2343,35 +2430,35 @@ loop i=1..nelem(models_counter)
     endif
   endif
 
-  if nelem(models_estimates[i])
+  if nelem(model_estimates)
     bhat = {}
-    bhat = models_estimates[i][,1]
+    bhat = model_estimates[,1]
     if M.model_type == &quot;mlogit&quot;
       nr = with_const + mod_struct_sum
       bhat = mshape(bhat, nr, yvals)
-      bvar = mshape(models_estimates[i][,2], nr, yvals)
+      bvar = mshape(model_estimates[,2], nr, yvals)
       loop j=1..yvals
         bhat_avg[var_idx, j] += weight * bhat[,j]
         bvar_avg[var_idx, j] += weight * (bvar[,j] + bhat[,j] .^ 2)
       endloop
     else
       bhat_avg[var_idx] += weight * bhat
-      bvar_avg[var_idx] += weight * (models_estimates[i][,2] + bhat .^ 2)
+      bvar_avg[var_idx] += weight * (model_estimates[,2] + bhat .^ 2)
       if M.limited_y &amp;&amp; M.ordered
-        bhat = cuts_estimates[i][,1]
+        bhat = model_cuts[,1]
         cutshat_avg += weight * bhat
-        cutsvar_avg += weight * (cuts_estimates[i][,2] + bhat .^ 2)
+        cutsvar_avg += weight * (model_cuts[,2] + bhat .^ 2)
       endif
     endif
 
     if M.estimator == &quot;logit&quot; &amp;&amp; !M.multinomial &amp;&amp; mod_struct_sum
       # In ordered logit, the cut-point estimates have already been removed
-      # from models_estimates[i] before this loop.
+      # from model_estimates before this loop.
       # Under the normal approximation for beta, exp(beta) is lognormal.
       # Excluded variables have OR=1, so only deviations from 1 are summed.
       matrix or_idx = selifc(seq(1, M.k), mod_struct)
-      matrix or_beta = models_estimates[i][,1]
-      matrix or_var = models_estimates[i][,2]
+      matrix or_beta = model_estimates[,1]
+      matrix or_var = model_estimates[,2]
       if M.with_const == 1
         # The always-included constant is the first coefficient.
         or_beta = or_beta[2:]
@@ -2392,7 +2479,7 @@ loop i=1..nelem(models_counter)
       # Model-specific AMEs are weighted by the post-burn-in visits.
       # Coefficients for the ordered models exclude their cut points.
       matrix mfx_idx = selifc(seq(1, M.k), mod_struct)
-      matrix mfx_beta = models_estimates[i][,1]
+      matrix mfx_beta = model_estimates[,1]
       if M.with_const == 1
         mfx_beta = mfx_beta[2:]
       elif M.with_const == 2 &amp;&amp; rows(mfx_beta) == mod_struct_sum + 1
@@ -2402,7 +2489,7 @@ loop i=1..nelem(models_counter)
         funcerr &quot;BACE: inconsistent coefficients in marginal-effects averaging&quot;
       endif
 
-      matrix mfx_prob = models_yhat[i]
+      matrix mfx_prob = model_yhat
       if M.ordered &amp;&amp; cols(mfx_prob) != mfx_ncat
         funcerr &quot;BACE: inconsistent ordered response probabilities for marginal effects&quot;
       endif
@@ -2499,10 +2586,10 @@ loop i=1..nelem(models_counter)
 
   # Yhat
   if M.y_lag
-    yhat_shift = rows(Yhat) - rows(models_yhat[i])
-    Yhat[1+yhat_shift:end] += weight * models_yhat[i]
+    yhat_shift = rows(Yhat) - rows(model_yhat)
+    Yhat[1+yhat_shift:end] += weight * model_yhat
   else
-    Yhat += weight * models_yhat[i]
+    Yhat += weight * model_yhat
   endif
 
   if M.do_joint
@@ -2510,13 +2597,13 @@ loop i=1..nelem(models_counter)
   endif
 
   if M.Npredict
-    if nelem(models_forecasts[i]) &gt; 0
+    if nelem(model_forecast) &gt; 0
       if M.limited_y &amp;&amp; (M.ordered || M.multinomial)
-        Yhat_avg += weight * models_forecasts[i][,1:end-1]
+        Yhat_avg += weight * model_forecast[,1:end-1]
       else
-        Yhat_avg += weight * models_forecasts[i][,1]
+        Yhat_avg += weight * model_forecast[,1]
       endif
-      Yhat_var_avg += weight * models_forecasts[i][,end]
+      Yhat_var_avg += weight * model_forecast[,end]
     endif
   endif
 
@@ -2525,6 +2612,20 @@ loop i=1..nelem(models_counter)
     BACE_show_progress(i, &amp;percentage, M.progress, nelem(models_counter))
   endif
 endloop
+
+# The last successfully fitted proposal need not have occurred after
+# burn-in. Reproduce its legacy scratch forecast fields, if necessary.
+# This extra replay never contributes to the posterior averages.
+if !fast &amp;&amp; M.Npredict &amp;&amp; last_fitted_model &amp;&amp; !restored_last_forecast
+  Replay.mod_struct_new = models_structure[last_fitted_model]
+  Replay.k_new = last_fitted_model == M.Nrep+1 ? initial_k : sum(Replay.mod_struct_new)
+  fit_ok = BACE_estimate(&amp;Replay, 1, 1)
+  if !fit_ok
+    funcerr &quot;BACE: could not reproduce the last forecast in lean mode&quot;
+  endif
+  M.Yhat_predict = Replay.Yhat_predict
+  M.Yhat_predict_var = Replay.Yhat_predict_var
+endif
 
 #############################################
 # We save collected results in the bundle M #
@@ -2694,12 +2795,19 @@ matrix models_lprob = zeros(M.Nrep+1)
 matrices models_estimates = array(M.Nrep+1)
 matrices models_structure = array(M.Nrep+1)
 matrix mod_struct_draw
-if M.Npredict
+scalar fast = M.mode == &quot;fast&quot;
+scalar fit_ok, initial_k
+scalar last_fitted_model = 0
+if fast &amp;&amp; M.Npredict
   matrices models_forecasts = array(M.Nrep+1)
 else
   matrices models_forecasts = array(0)
 endif
-matrices models_yhat = array(M.Nrep+1)
+if fast
+  matrices models_yhat = array(M.Nrep+1)
+else
+  matrices models_yhat = array(0)
+endif
 # Sample setting for prediction
 if M.Npredict
   smpl M.first_obs M.last_obs
@@ -2712,19 +2820,25 @@ set loop_maxiter M.loop_maxiter
 
 # We estimate starting model and construct starting mod_rank_struct and mod_rank
 BACE_initial_model(&amp;M)
-BACE_estimate(&amp;M)
+fit_ok = BACE_estimate(&amp;M, fast)
+initial_k = M.k_new
 M.lprob_old = M.lprob_new
 M.mod_struct_old = M.mod_struct_new
 model_id = sprintf(&quot;%d&quot;, M.mod_struct_old)[1:end-1] # we trim the &quot;\n&quot; at the end !!!
 model_nr = M.Nrep+1
 model_nr_old = model_nr
+if fit_ok
+  last_fitted_model = model_nr
+endif
 known_models[model_id] = model_nr
 models_structure[model_nr] = M.mod_struct_new
 models_lprob[model_nr] = M.lprob_new
 models_estimates[model_nr] = M.bhat_tmp ~ M.bvar_tmp
-models_yhat[model_nr] = M.Yhat
-if M.Npredict &amp;&amp; M.k_new
-  models_forecasts[model_nr] = M.Yhat_predict ~ M.Yhat_predict_var
+if fast
+  models_yhat[model_nr] = M.Yhat
+  if M.Npredict &amp;&amp; M.k_new
+    models_forecasts[model_nr] = M.Yhat_predict ~ M.Yhat_predict_var
+  endif
 endif
 
 BACE_print_status(null, 1, 12)
@@ -2760,15 +2874,20 @@ loop while rep &lt;= M.Nrep
       M.lprob_new = models_lprob[model_nr]
     else
       # We estimate newly drawn model
-      BACE_estimate(&amp;M)
+      fit_ok = BACE_estimate(&amp;M, fast)
       model_nr = rep
+      if fit_ok
+        last_fitted_model = model_nr
+      endif
       known_models[model_id] = model_nr
       models_structure[model_nr] = M.mod_struct_new
       models_lprob[model_nr] = M.lprob_new
       models_estimates[model_nr] = M.bhat_tmp ~ M.bvar_tmp
-      models_yhat[model_nr] = M.Yhat
-      if M.Npredict &amp;&amp; M.k_new
-        models_forecasts[model_nr] = M.Yhat_predict ~ M.Yhat_predict_var
+      if fast
+        models_yhat[model_nr] = M.Yhat
+        if M.Npredict &amp;&amp; M.k_new
+          models_forecasts[model_nr] = M.Yhat_predict ~ M.Yhat_predict_var
+        endif
       endif
     endif
 
@@ -2798,7 +2917,7 @@ if !M.show_progress
 endif
 
 # Now we collect results (averaging and rankings)
-BACE_collect_results(&amp;M, &amp;known_models, &amp;models_counter, &amp;models_lprob, &amp;models_estimates, &amp;models_structure, &amp;models_forecasts, &amp;models_yhat)
+BACE_collect_results(&amp;M, &amp;known_models, &amp;models_counter, &amp;models_lprob, &amp;models_estimates, &amp;models_structure, initial_k, last_fitted_model, &amp;models_forecasts, &amp;models_yhat)
 </code>
 </gretl-function>
 <gretl-function name="BACE_bcheck" type="string" private="1">
@@ -2931,8 +3050,20 @@ if inbundle(UserOpts, &quot;plotspec&quot;) &amp;&amp; typeof(UserOpts[&quot;plo
   err += sprintf(&quot;plotspec must be a string, is: %s&quot;, typestr(typeof(UserOpts[&quot;plotspec&quot;])))
 endif
 
+# Execution mode is a string; default to the memory-efficient lean mode.
+if inbundle(UserOpts, &quot;mode&quot;)
+  if typeof(UserOpts[&quot;mode&quot;]) != 4
+    return &quot;mode must be a string (lean or fast)&quot;
+  endif
+  UserOpts[&quot;mode&quot;] = tolower(UserOpts[&quot;mode&quot;])
+  if UserOpts[&quot;mode&quot;] != &quot;lean&quot; &amp;&amp; UserOpts[&quot;mode&quot;] != &quot;fast&quot;
+    return &quot;Unknown mode: valid options are lean and fast&quot;
+  endif
+endif
+
 # template bundle with default values
 string Options[&quot;model_type&quot;] = &quot;linear&quot;
+string Options[&quot;mode&quot;] = &quot;lean&quot;
 scalar Options[&quot;bic_type&quot;] = 2
 scalar Options[&quot;model_prior&quot;] = model_prior_tmp
 scalar Options[&quot;with_const&quot;] = 1

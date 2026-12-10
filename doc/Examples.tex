@@ -7,26 +7,24 @@ the following examples:
 		This dataset concerns longitudinal study on eight-grade
 		students in USA and -- thanks to Lee Adkins' work -- is
 		available at: \url{http://www.learneconometrics.com/gretl/index.html}.
-		In this example we assume ordered probit and logit analysis
-		for psechoice variable with default values of BACE parameters.\newline
+		The script estimates an ordered probit model for \texttt{psechoice}
+        with default analysis settings and a fixed random seed.\newline
 		\textbf{results}: \texttt{BACE\_sample.txt}\newline
 		\textbf{dataset}: \texttt{nels.gdt}
 	\item \texttt{FLS\_41t72.inp} -- replication of classical
 		paper by \cite{fernandezleysteel2001b}. Original data
 		and results can be found at:
-		\url{http://qed.econ.queensu.ca/jae/2001-v16.5/fernandez-ley-steel)}.\newline		
+		\url{http://qed.econ.queensu.ca/jae/2001-v16.5/fernandez-ley-steel}.\newline		
 		We run BACE analysis with the following non-default parameters:
 		\begin{enumerate}
 			\item number of Monte Carlo draws: 3000000
 			\item percentage of burn-in draws: 33
 			\item number of top-ranked models: 20
-			\item jointness analysis as modified Yule's Q measure			
+			\item jointness analysis as modified Yule's Q measure
+            \item BIC and a Binomial prior with expected model size 7			
 		\end{enumerate}	
-		\textbf{Note}: on machine with 4 Intel(R) Core(TM)
-		i7-8550U CPU @1.80GHz and 16 GB RAM execution takes
-		+/- 138 sec.\newline
 		\textbf{results}: \texttt{FLS\_41t72.txt}\newline
-		\textbf{dataset}: \texttt{FLS.gdt}
+		\textbf{dataset}: \texttt{FLS\_41t72.gdt}
 	\item \texttt{UK\_Inflation\_1875-1991.inp} -- example
 		which replicates results published in \cite{Kufel_jae_2020}.\newline
 		\textbf{results}: \texttt{UK\_Inflation\_1875-1991.txt}\newline
@@ -40,7 +38,7 @@ the following examples:
 	\item \texttt{interval.inp} -- interval regression
 		based on Verbeek's "willingness to pay" analysis.\newline
 		\textbf{results}: \texttt{interval.txt}\newline
-		\textbf{dataset}: \texttt{interval.gdt}
+		\textbf{dataset}: \texttt{wtp.gdt} (gretl data collection)
 	\item \texttt{tobit.inp} -- tobit regression example
 		for measure of academic aptitude based on example
 		available at: \url{https://stats.oarc.ucla.edu/r/dae/tobit-models/}.\newline
@@ -48,7 +46,133 @@ the following examples:
 		\textbf{dataset}: \texttt{tobit.gdt}
 	\item \texttt{logit.inp} -- binary logit example,
 		where we set 'binary\_threshold' parameter to 0.6
-		(instead of default 0.5).\newline
+		(instead of the default 0.5). The script also compares MYQ
+        and DW1 jointness measures without re-running the chain, and
+        then estimates the model using individual prior inclusion
+        probabilities from 0.1 to 0.9. Both runs report model-averaged
+        ORs and AMEs.\newline
 		\textbf{results}: \texttt{logit.txt}\newline
 		\textbf{dataset}: \texttt{birthwt.gdt}
+    \item \texttt{priorIP.inp} -- linear regression with individually
+        specified prior inclusion probabilities, using the
+        \texttt{greene9\_1.gdt} dataset. The script illustrates equivalent
+        vector and scalar settings for a common prior probability of
+        0.5.\newline
+        \textbf{results}: \texttt{priorIP.txt}\newline
+        \textbf{dataset}: \texttt{greene9\_1.gdt} (gretl data collection)
 \end{enumerate}
+
+All eight scripts use the default lean execution mode in version 3.21.
+The accompanying text files contain reference results. For an illustration
+of the new probability diagnostics, Table~\ref{tab:example_prob_corr}
+reports values directly from these files.
+
+\begin{table}[htbp]
+    \centering\small
+    \caption{Probability correlations in the distributed examples.}
+    \label{tab:example_prob_corr}
+    \begin{tabular}{lrrr}\hline\hline
+        Example & Post-burn-in models & All models & Ranking\\\hline
+        NELS & 12 & 0.992021 & 0.988213\\
+        FLS & 148747 & 0.991895 & 0.994169\\
+        UK M1 & 25141 & 0.965052 & 0.944684\\
+        UK inflation & 1450 & 0.999884 & 0.999916\\
+        Interval regression & 14 & 0.983328 & 0.967259\\
+        Binary logit (none) & 420 & 0.973718 & 0.999267\\
+        Binary logit (custom) & 331 & 0.974010 & 0.683801\\
+        Custom prior (OLS) & 5 & 0.999867 & 0.999846\\
+        Tobit & 4 & 0.999962 & 0.999962\\\hline
+    \end{tabular}
+\end{table}
+
+The custom-prior logit example shows why the two diagnostics can
+be complementary: the correlation for the five ranked models is
+0.683801, whereas the correlation for all 331 distinct post-burn-in
+models is 0.974010. Neither statistic alone establishes convergence.
+In the Tobit example, all four post-burn-in models are included in
+the ranking, so the two correlations coincide.
+
+\subsubsection{Individual prior inclusion probabilities}
+The second estimation in \texttt{logit.inp} uses a non-uniform custom
+prior. In this example the constant is always included and the nine
+candidate regressors have prior inclusion probabilities from 0.1 to
+0.9. The corresponding Poisson-binomial model size distribution has
+mean 4.5 and standard deviation $\sqrt{1.65}\simeq 1.284523$.
+The posterior mean and standard deviation are 4.836556 and 1.339344,
+respectively. Model size in this setting excludes the mandatory constant.
+To reproduce the reference results and save the custom-prior plots,
+keep the first estimation and the original seed in \texttt{logit.inp}
+unchanged, and replace the second estimation by the following call:
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+RES = BACE(low, X, _(model_type="logit", psi=priorIP, \
+  bic_type="hbic", do_joint="myq", \
+  binary_threshold=0.6, do_plot=1, \
+  plotspec="logit_custom.png"))
+\end{lstlisting}
+\end{minipage}
+The first estimation consumes random draws, so running only the second
+call after resetting the seed need not reproduce the reference frequencies.
+In particular, \texttt{logit\_custom-MPD.png} compares prior and posterior
+inclusion probabilities and \texttt{logit\_custom-MSD.png} compares prior
+and posterior model size distributions.
+
+Figures~\ref{fig:logit_custom_mpd} and~\ref{fig:logit_custom_msd}
+show these two plots. The inclusion probabilities for \texttt{lwt}
+and \texttt{ftv}, for example, change from 0.2 to 0.539222 and from
+0.9 to 0.620778, respectively. The model size distribution shifts
+towards larger models after conditioning on the data.
+
+\begin{figure}[!htbp]
+    \centering
+    \begin{minipage}[t]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{PNG/logit_custom-MPD}
+        \caption{Prior and posterior inclusion probabilities: binary logit
+            with individual prior inclusion probabilities.}
+        \label{fig:logit_custom_mpd}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{PNG/logit_custom-MSD}
+        \caption{Prior (Poisson-binomial) and posterior model size
+            distributions. The mandatory constant is excluded from model size.}
+        \label{fig:logit_custom_msd}
+    \end{minipage}
+\end{figure}
+
+\clearpage
+
+\subsubsection{Fitted values and dynamic forecasts}
+The script \texttt{UKM1.inp} reserves the final 16 quarterly
+observations for forecasting. Its reference output reports the
+model-averaged predictions and predictive standard deviations from
+1985:3 through 1989:2. To save the corresponding forecast plot,
+add \lstinline!do_plot=1! and \lstinline!plotspec="UKM1.png"! to
+the existing option bundle in that script. The output file
+\texttt{UKM1-predict.png} shows the observed and predicted values
+with bars of one predictive standard deviation around the predictions.
+
+Figure~\ref{fig:ukm1_fitted} compares observed and model-averaged
+fitted values within the estimation sample. The corresponding plot is
+saved as \texttt{UKM1-fitted.png}.
+
+Figure~\ref{fig:ukm1_predict} illustrates the increase in predictive
+uncertainty over the forecast horizon. The bars represent one predictive
+standard deviation, not a 95\% prediction interval.
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{PNG/UKM1-fitted}
+    \caption{Observed and model-averaged fitted values for UK M1
+        within the estimation sample.}
+    \label{fig:ukm1_fitted}
+
+    \medskip
+    \includegraphics[width=0.8\textwidth]{PNG/UKM1-predict}
+    \caption{Model-averaged dynamic forecasts for UK M1, 1985:3--1989:2.
+        Bars indicate $\pm$ one predictive standard deviation.}
+    \label{fig:ukm1_predict}
+\end{figure}
+
+\clearpage

@@ -34,12 +34,19 @@ function void BACE_main (bundle *M)
     matrices models_estimates = array(M.Nrep+1)
     matrices models_structure = array(M.Nrep+1)
     matrix mod_struct_draw
-    if M.Npredict
+    scalar fast = M.mode == "fast"
+    scalar fit_ok, initial_k
+    scalar last_fitted_model = 0
+    if fast && M.Npredict
         matrices models_forecasts = array(M.Nrep+1)
     else
         matrices models_forecasts = array(0)
     endif
-    matrices models_yhat = array(M.Nrep+1)
+    if fast
+        matrices models_yhat = array(M.Nrep+1)
+    else
+        matrices models_yhat = array(0)
+    endif
     # Sample setting for prediction
     if M.Npredict
         smpl M.first_obs M.last_obs
@@ -52,19 +59,25 @@ function void BACE_main (bundle *M)
 
     # We estimate starting model and construct starting mod_rank_struct and mod_rank
     BACE_initial_model(&M)
-    BACE_estimate(&M)
+    fit_ok = BACE_estimate(&M, fast)
+    initial_k = M.k_new
     M.lprob_old = M.lprob_new
     M.mod_struct_old = M.mod_struct_new
     model_id = sprintf("%d", M.mod_struct_old)[1:end-1] # we trim the "\n" at the end !!!
     model_nr = M.Nrep+1
     model_nr_old = model_nr
+    if fit_ok
+        last_fitted_model = model_nr
+    endif
     known_models[model_id] = model_nr
     models_structure[model_nr] = M.mod_struct_new
     models_lprob[model_nr] = M.lprob_new
     models_estimates[model_nr] = M.bhat_tmp ~ M.bvar_tmp
-    models_yhat[model_nr] = M.Yhat
-    if M.Npredict && M.k_new
-        models_forecasts[model_nr] = M.Yhat_predict ~ M.Yhat_predict_var
+    if fast
+        models_yhat[model_nr] = M.Yhat
+        if M.Npredict && M.k_new
+            models_forecasts[model_nr] = M.Yhat_predict ~ M.Yhat_predict_var
+        endif
     endif
 
     BACE_print_status(null, 1, 12)
@@ -100,15 +113,20 @@ function void BACE_main (bundle *M)
                 M.lprob_new = models_lprob[model_nr]
             else
                 # We estimate newly drawn model
-                BACE_estimate(&M)
+                fit_ok = BACE_estimate(&M, fast)
                 model_nr = rep
+                if fit_ok
+                    last_fitted_model = model_nr
+                endif
                 known_models[model_id] = model_nr
                 models_structure[model_nr] = M.mod_struct_new
                 models_lprob[model_nr] = M.lprob_new
                 models_estimates[model_nr] = M.bhat_tmp ~ M.bvar_tmp
-                models_yhat[model_nr] = M.Yhat
-                if M.Npredict && M.k_new
-                    models_forecasts[model_nr] = M.Yhat_predict ~ M.Yhat_predict_var
+                if fast
+                    models_yhat[model_nr] = M.Yhat
+                    if M.Npredict && M.k_new
+                        models_forecasts[model_nr] = M.Yhat_predict ~ M.Yhat_predict_var
+                    endif
                 endif
             endif
 
@@ -140,5 +158,5 @@ function void BACE_main (bundle *M)
     # Now we collect results (averaging and rankings)
     BACE_collect_results(&M, &known_models, &models_counter,
       &models_lprob, &models_estimates, &models_structure,
-      &models_forecasts, &models_yhat)
+      initial_k, last_fitted_model, &models_forecasts, &models_yhat)
 end function
