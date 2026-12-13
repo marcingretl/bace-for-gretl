@@ -25,7 +25,7 @@ BACE combines classical parameter estimation (OLS or maximum likelihood) with ap
 - **Model-averaged estimates:** coefficient estimates and associated measures of uncertainty across competing models.
 - **Efficient model-space exploration:** MC³ (Markov chain Monte Carlo model composition) sampling.
 - **Flexible model priors:** binomial, beta-binomial, and custom prior inclusion probabilities.
-- **Alternative evidence approximations:** BIC, Haughton's BIC (HBIC), information-matrix-based BIC (IBIC), and extended BIC (EBIC).
+- **Alternative evidence approximations:** BIC, Haughton's BIC (HBIC), information-matrix-based BIC (IBIC), its legacy variant (`ibic_legacy`), and extended BIC (EBIC).
 - **Jointness analysis:** measures of complementarity and substitutability between explanatory variables, including variants based on Doppelhofer–Weeks, Ley–Steel, Strachan, and Yule's Q.
 - **Prediction and visualization:** model-averaged forecasts and plots of model probabilities, variable inclusion, jointness, and other results.
 - **Interpretation of nonlinear models:** model-averaged odds ratios and marginal effects where supported.
@@ -83,6 +83,13 @@ reduces memory use by recomputing model predictions during averaging.
 Use `mode="fast"` to cache predictions during MC³ instead, trading higher
 memory use for potentially shorter execution time. Both modes use the
 same posterior weights and model-averaging procedure.
+
+**IBIC compatibility note:** `bic_type="ibic"` (3) uses the
+sample-size-normalised information matrix of Bollen et al. (2012),
+implemented via the log determinant of the full-sample coefficient covariance
+matrix. Earlier BACE versions used the full information matrix together with
+an explicit sample-size penalty. Use `bic_type="ibic_legacy"` (5) to reproduce
+that calculation. The default HBIC (2) and the EBIC identifier (4) are unchanged.
 
 ## Public functions
 

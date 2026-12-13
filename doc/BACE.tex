@@ -55,6 +55,10 @@
 	\begin{description}
 		\item[3.21] Memory-efficient execution, improved model prior summaries and \MCcube diagnostics:
 			\begin{itemize}[label={--}]
+                \item Corrected the information-matrix normalisation for IBIC
+                    (\texttt{ibic}, numeric option 3); retained the previous
+                    formula as \texttt{ibic\_legacy} (option 5) for
+                    reproducibility. Other criterion identifiers are unchanged.
 				\item Prior mean, standard deviation and distribution of model size
 					for custom individual inclusion probabilities, including the case
 					where the empty model is excluded.

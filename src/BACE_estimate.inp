@@ -130,13 +130,20 @@ function scalar BACE_estimate (bundle *M, const bool get_predictions[1],
             M.lprob_new = -.5*$bic
         elif M.bic_type_name == "HBIC"
             M.lprob_new = $lnl - .5*$ncoeff*M.bic_correction
-        elif M.bic_type_name == "IBIC"
+        elif M.bic_type_name == "IBIC" || M.bic_type_name == "IBIC_LEGACY"
             if ESTIMATOR == "ols"
                 vcv = $vcv*ols_to_mle_correct
             else
                 vcv = $vcv
             endif
-            M.lprob_new = $lnl - .5*$ncoeff*M.bic_correction - 0.5*log(det(invpd(vcv)))
+            if M.bic_type_name == "IBIC"
+                # Eq. (20) of Bollen et al. (2012): average information I/N.
+                # Using the full-sample VCV eliminates the explicit log(N) term.
+                M.lprob_new = $lnl + .5*$ncoeff*log(2*$pi) + .5*ldet(vcv)	# ldet(invpd(vcv)) = -ldet(vcv) !!!
+            else
+                # Preserve the original calculation for reproducibility.
+                M.lprob_new = $lnl - .5*$ncoeff*M.bic_correction - 0.5*log(det(invpd(vcv)))
+            endif
         elif M.bic_type_name == "EBIC"
             M.lprob_new = -.5*$bic - M.model_prior_bic_log[M.k_new+1]
         endif

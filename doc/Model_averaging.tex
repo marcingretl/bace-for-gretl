@@ -78,13 +78,56 @@ approach, and we briefly present them further in this paper
 	    	\ln p(y \mid M_r) \approx \ln p(y \mid \hat \theta_r, M_r) - \frac{k_r}{2}\ln N + \frac{k_r}{2}\ln (2\pi).
 	    \end{equation}
 	\item The Information Matrix-Based BIC (IBIC) proposed by
-		\cite{Bollen_2012}, which includes another part of the
-		Taylor expansion, this time Fisher information matrix
-		$I(\hat \theta)$ evaluated at $\hat \theta$:
-		\begin{equation}
-			\ln p(y \mid M_r) \approx \ln p(y \mid \hat \theta_r, M_r) - \frac{k_r}{2}\ln N + \frac{k_r}{2}\ln (2\pi) -\frac{1}{2}\ln \left| I(\hat \theta) \right|.
+		\cite{Bollen_2012}, which retains the information-matrix
+		term in the Laplace expansion. Let $I_r$ be the full-sample
+		information matrix evaluated at $\hat\theta_r$ and
+		$\bar I_r=I_r/N$ the average information matrix. Omitting
+		the log prior density of the parameters gives
+		\begin{align}
+			\ln p(y\mid M_r) &\approx \ln p(y\mid\hat\theta_r,M_r)
+			-\frac{k_r}{2}\ln\frac{N}{2\pi}
+			-\frac12\ln|\bar I_r| \nonumber\\
+			&=\ln p(y\mid\hat\theta_r,M_r)
+			+\frac{k_r}{2}\ln(2\pi)-\frac12\ln|I_r|.
 			\label{eq: IBIC}
+		\end{align}
+		The equivalence follows from $\ln|I_r|=k_r\ln N+\ln|\bar I_r|$.
+		Writing $\ell_r(\hat\theta_r)=\ln p(y\mid\hat\theta_r,M_r)$,
+		let $V_r$ denote the full-sample coefficient
+		covariance matrix returned by gretl, with the existing
+		ML scale correction $(N-k_r)/N$ for OLS (using the residual
+		degrees of freedom returned by gretl). Approximating
+		$I_r$ by $V_r^{-1}$, the implemented log marginal density
+		approximation is
+		\begin{equation}
+			s_r^{I}=\ell_r(\hat\theta_r)
+			+\frac{k_r}{2}\ln(2\pi)+\frac12\ln|V_r|.
+			\label{eq: ibic_vcv}
 		\end{equation}
+		This is evaluated directly using \lstinline!ldet(vcv)!,
+		without inverting the covariance matrix. The expected or
+		observed information approximation depends on the covariance
+		estimator used. For OLS the coefficient block is used, as in
+		the previous implementation; this is not a full integration
+		over the unknown error variance.
+	\item The legacy IBIC (\texttt{ibic\_legacy}) reproduces the
+		previous \pkg{BACE} calculation. It follows the implementation
+		instructions in \cite{Bollen_2014} and the R and Stata examples
+		in Appendix B of the 2011 preprint of \cite{Bollen_2012},
+		which use the inverse of the full-sample coefficient covariance
+		matrix together with an explicit sample-size penalty. This
+		is inconsistent with the definition $\bar I_r=I_r/N$ and
+		Equation (20) in that preprint. The legacy score is
+		\begin{equation}
+			s_r^{L}=\ell_r(\hat\theta_r)-\frac{k_r}{2}\ln\frac{N}{2\pi}
+			-\frac12\ln|V_r^{-1}|
+			=s_r^{I}-\frac{k_r}{2}\ln N.
+			\label{eq: IBIC_legacy}
+		\end{equation}
+		The additional term penalises each extra parameter by
+		$\tfrac12\ln N$ in the log model weight. The original
+		arithmetic is retained solely for reproducibility of earlier
+		analyses. Use \texttt{ibic} for Equation~(\ref{eq: ibic_vcv}).
 	\item Extended Bayesian Information Criteria (EBIC)
 		introduced by \cite{Chen_Chen_2008} -- standard BIC
 		with additional expression  that penalizes a model
@@ -94,6 +137,36 @@ approach, and we briefly present them further in this paper
 			\label{eq: EBIC}
 		\end{equation}
 \end{enumerate}
+
+\paragraph{IBIC and model priors.}
+The distinction between the two IBIC variants can also be expressed
+as a change in the prior over models. For a common sample of size
+$N$, suppose $k_r=c+\sum_j\gamma_{rj}$, where $c$ is the fixed
+number of parameters common to all models and $\gamma_{rj}$ is the
+inclusion indicator for regressor $j$. For independent Bernoulli
+model priors with inclusion probabilities $\psi_j$, the legacy
+score gives the same normalised model weights as the corrected score
+with modified inclusion probabilities
+\begin{equation}
+	\psi_j^*=\frac{\psi_j}{\psi_j+(1-\psi_j)\sqrt{N}}.
+	\label{eq: ibic_prior_equivalence}
+\end{equation}
+Indeed, the extra factor $N^{-k_r/2}$ in the model weight multiplies
+all prior inclusion odds by $N^{-1/2}$; the remaining factors do not
+vary across models and cancel upon normalisation. Conversely, to
+reproduce a corrected IBIC analysis with the legacy score, set
+$\psi_j^L=\psi_j\sqrt{N}/(1-\psi_j+\psi_j\sqrt{N})$.
+These identities concern model weights, not the reported prior
+summaries, and require the stated dimension and common-sample
+conditions. In a multinomial model a regressor may introduce more
+than one parameter; the one-parameter formula then does not apply
+without adjustment. Both IBIC variants also depend on the units of
+measurement of the regressors because the prior density of the
+parameters is omitted from the Laplace expansion. Rescaling one
+included regressor by a nonzero factor $a$ changes its model score
+by $-\ln|a|$ when the regressor has one coefficient; a full marginal
+likelihood with a correspondingly transformed parameter prior
+would be invariant.
 
 Using \pkg{BACE}, we can also easily evaluate the mean and
 variance of the parameters $\theta$ across the entire model
@@ -323,7 +396,7 @@ It is easy to see that Equation \ref{eq: model_avg} allows
 us to calculate the probability for each model $M_r$ using
 corresponding prior probabilities $\Prob\left( M_r\right)$ and
 the density of the marginal distribution $p(y \mid M_j)$,
-here approximated by expressions \ref{eq: BIC} -- \ref{eq: IBIC}.
+here approximated by the information criteria described above.
 
 Another useful characteristic popular in the model averaging
 approach is the Posterior Inclusion Probability (PIP), which

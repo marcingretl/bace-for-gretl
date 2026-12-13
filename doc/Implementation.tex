@@ -75,7 +75,12 @@ are: 1---linear, 2---logit, 3---probit, 4---poisson,
 \baceopts{scalar Options["bic_type"] = 2}: the version
 of Bayesian Information Criterion that should be used;
 possible values are: 1---bic, 2---hbic, 3---ibic,
-4---ebic (see Equations~(\ref{eq: BIC}-\ref{eq: EBIC}));
+4---ebic, 5---ibic\_legacy (see Equations~(\ref{eq: BIC})--(\ref{eq: EBIC})).
+The string \lstinline!bic_type="ibic"! (3) selects the corrected
+IBIC of Equation~(\ref{eq: ibic_vcv}). To reproduce the earlier IBIC
+calculation, use \lstinline!bic_type="ibic_legacy"! (5),
+Equation~(\ref{eq: IBIC_legacy}). The other numeric identifiers and
+the default HBIC (2) are unchanged;
 
 \baceopts{scalar Options["model_prior"] = 1}: the prior model
 size distribution to use; possible values are: 0---none,
@@ -340,8 +345,8 @@ function bundle BACE_GUI (
  	"Always", "Can be dropped"},
  int model_prior[0:2:1] "Model prior" {"none",
  	"Binomial", "Beta-Binomial"},
- int bic_type[1:4:2] "Bayesian information criterion"
- 	{"BIC", "HBIC", "IBIC", "EBIC"},
+ int bic_type[1:5:2] "Bayesian information criterion"
+ 	{"BIC", "HBIC", "IBIC", "EBIC", "IBIC_LEGACY"},
  int do_joint[0:7:0] "Jointness analysis" {"None",
 	"Doppelhofer-Weeks Measure (DW1)",
 	"Doppelhofer-Weeks Measure (DW2)",
@@ -358,7 +363,7 @@ function bundle BACE_GUI (
 \begin{figure}[h!]
 	\centering
 	\includegraphics[width=0.7\columnwidth, keepaspectratio]{PNG/BACE_main_window}
-	\caption{The \pkg{BACE} 3.21 GUI window interface.} 
+	\caption{The \pkg{BACE} 3.21 GUI window interface (before the legacy IBIC option was added).} 
 	\label{fig:Main window for BACE}
 \end{figure}
 

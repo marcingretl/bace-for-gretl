@@ -148,7 +148,7 @@ function void BACE_setup (bundle *M, int Norig)
     scalar M.k_old = 0 # number of variables in the previous (old) model
     scalar M.lprob_new = 0 # natural logarithm of probability of the new model
     scalar M.lprob_old = 0 # natural logarithm of probability  of the old model
-    scalar M.bic_correction = 0 # value for HBIC or IBIC calculation
+    scalar M.bic_correction = 0 # value for HBIC or IBIC_LEGACY calculation
     matrix M.bhat_tmp = {} # temporary column vector containing the estimated coefficients for the current model (candidates)
     matrix M.bvar_tmp = {} # temporary column vector containing the variances of the coefficients for the current model (candidates)
     matrix M.X_new_num = {} # vector containing numbers of variables in the new model
@@ -186,7 +186,7 @@ function void BACE_setup (bundle *M, int Norig)
     # BIC version
     M.bic_type_name = M.BicTypes[M.bic_type]
     M.prior_based_bic = nelem(instrings(M.PriorBasedBic, M.bic_type_name)) > 0
-    if M.bic_type_name == "HBIC" || M.bic_type_name == "IBIC"
+    if M.bic_type_name == "HBIC" || M.bic_type_name == "IBIC_LEGACY"
         M.bic_correction = log(.5*M.N/$pi)
     endif
     if M.prior_based_bic

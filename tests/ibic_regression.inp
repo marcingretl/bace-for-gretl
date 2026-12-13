@@ -1,0 +1,126 @@
+# Run from the package's trunk/tests directory:
+#   OMP_NUM_THREADS=1 gretlcli -b ibic_regression.inp
+# Uses the source tree, not an installed BACE.gfn.
+
+set verbose off
+include ../library_BACE.inp
+
+function void check_matrix (const matrix A, const matrix B, const string label)
+    if rows(A) != rows(B) || cols(A) != cols(B)
+        string msg = sprintf("Dimension mismatch: %s", label)
+        funcerr "@msg"
+    endif
+    if nelem(A)
+        if sum(vec(!ok(A))) || sum(vec(!ok(B)))
+            string msg = sprintf("Unexpected missing value: %s", label)
+            funcerr "@msg"
+        endif
+        scalar err = max(abs(vec(A-B)) ./ (1+abs(vec(A))))
+        if err > 1.0e-8
+            string msg = sprintf("Numerical mismatch: %s (%.9g)", label, err)
+            funcerr "@msg"
+        endif
+    endif
+end function
+
+function void check_options (void)
+    strings names = defarray("bic", "hbic", "ibic", "ebic", "ibic_legacy")
+    bundle opts, M
+    string err
+    loop i=1..nelem(names)
+        opts = _(bic_type=names[i])
+        err = BACE_bcheck(opts, &M, 3)
+        if strlen(err) || M.bic_type != i || M.BicTypes[i] != toupper(names[i])
+            funcerr "Invalid string criterion mapping"
+        endif
+        opts.bic_type = i
+        err = BACE_bcheck(opts, &M, 3)
+        if strlen(err) || M.bic_type != i
+            funcerr "Invalid numeric criterion mapping"
+        endif
+    endloop
+    opts = _()
+    err = BACE_bcheck(opts, &M, 3)
+    if strlen(err) || M.bic_type != 2
+        funcerr "Default criterion is not HBIC"
+    endif
+    printf "PASS criterion identifiers and default\n"
+end function
+
+function void check_ibic (series y, list X, const string model_type)
+    # With one parameter per selected regressor and a common sample,
+    # corrected IBIC(psi) and legacy IBIC(psiL) target the same posterior.
+    matrix psi = {0.4; 0.55; 0.65}
+    scalar n = $nobs
+    matrix psiL = (psi*sqrt(n)) ./ (1-psi+psi*sqrt(n))
+    rnameset(psi, varnames(X))
+    rnameset(psiL, varnames(X))
+    bundle opts = _(model_type=model_type, model_prior="custom", psi=psi, \
+        bic_type="ibic", Nrep=20000, burn=10, Nrank=8, \
+        mode="lean", verbosity=0, do_plot=0, show_progress=0, do_joint="myq")
+    set seed 123456789
+    bundle A = BACE(y, X, opts)
+    opts.bic_type = 5
+    opts.psi = psiL
+    set seed 123456789
+    bundle B = BACE(y, X, opts)
+    if A.bic_type_name != "IBIC" || B.bic_type_name != "IBIC_LEGACY"
+        funcerr "Incorrect criterion names in result bundles"
+    endif
+    if A.Nrank != B.Nrank || A.post_n_models_accepted != B.post_n_models_accepted
+        funcerr "Different model counts for equivalent target weights"
+    endif
+    check_matrix(A.Post_Results[,1], B.Post_Results[,1], "PIP")
+    check_matrix(A.mod_rank_prob, B.mod_rank_prob, "analytical rank weights")
+    check_matrix(A.Numerical_Likelihood, B.Numerical_Likelihood, "numerical rank weights")
+    check_matrix(A.models_probs_cum, B.models_probs_cum, "cumulative frequencies")
+    check_matrix(A.jointness_m, B.jointness_m, "joint inclusion")
+    check_matrix(A.Yhat, B.Yhat, "fitted values")
+
+    # Refit ranked specifications and independently check the printed ICs.
+    matrix V
+    loop i=1..A.Nrank
+        matrix mask = A.mod_rank[i]
+        check_matrix(mask, B.mod_rank[i], "ranked specification")
+        # BACE currently does not store a rank IC for a cut-points-only model.
+        if model_type == "logit" && sum(mask) == 0
+            continue
+        endif
+        list Xfit = {}
+        loop j=1..nelem(X)
+            if mask[j]
+                Xfit += X[j]
+            endif
+        endloop
+        if model_type == "linear"
+            ols y const Xfit --quiet
+            V = $vcv * ($df/$nobs)
+        else
+            logit y Xfit --quiet
+            V = $vcv
+        endif
+        scalar d = $ncoeff
+        scalar sI = $lnl + .5*d*log(2*$pi) + .5*ldet(V)
+        scalar sL = $lnl - .5*d*log(.5*n/$pi) - .5*log(det(invpd(V)))
+        scalar sNorm = $lnl - .5*d*log(.5*n/$pi) - .5*ldet(invpd(V)/n)
+        check_matrix({sI}, {sNorm}, "normalised information formula")
+        check_matrix({sI-sL}, {.5*d*log(n)}, "sample-size correction")
+        check_matrix(A.mod_rank_bic[i], {-2*sI}, "corrected IBIC score")
+        check_matrix(B.mod_rank_bic[i], {-2*sL}, "legacy IBIC score")
+    endloop
+    printf "PASS %s: equivalent priors, model weights and ranked scores\n", model_type
+end function
+
+nulldata 200
+check_options()
+set seed 982143
+series x1 = normal()
+series x2 = normal()
+series x3 = normal()
+series y = 0.15*x1 - 0.12*x2 + 0.1*x3 + normal()
+series z = 0.15*x1 - 0.12*x2 + 0.1*x3 + normal()
+series y_ord = 1 + (z > -0.5) + (z > 0.5)
+list X = x1 x2 x3
+check_ibic(y, X, "linear")
+check_ibic(y_ord, X, "logit")
+printf "All IBIC regression checks passed.\n"
