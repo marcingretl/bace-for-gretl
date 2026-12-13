@@ -3,7 +3,7 @@
 <gretl-function-package name="BACE" minver="2026a" lives-in-subdir="true">
 <author email="marcin@gretlconference.org">Marcin Błażejowski, Jacek Kwiatkowski</author>
 <version>3.21</version>
-<date>2026-12-10</date>
+<date>2026-12-13</date>
 <description>Bayesian Averaging of Classical Estimates (BACE) procedure</description>
 <tags>C20 C52</tags>
 <label>BACE</label>
@@ -803,10 +803,10 @@ endif
 <labels count="3">
 "none" "Binomial" "Beta-Binomial" </labels>
   </param>
-  <param name="bic_type" type="int" min="1" max="4" default="2">
+  <param name="bic_type" type="int" min="1" max="5" default="2">
 <description>Bayesian information criterion</description>
-<labels count="4">
-"BIC" "HBIC" "IBIC" "EBIC" </labels>
+<labels count="5">
+"BIC" "HBIC" "IBIC" "EBIC" "IBIC_LEGACY" </labels>
   </param>
   <param name="do_joint" type="int" min="0" max="7" default="0">
 <description>Jointness analysis</description>
@@ -1828,7 +1828,7 @@ scalar M.k_new = 0 # number of variables in the current (new) model
 scalar M.k_old = 0 # number of variables in the previous (old) model
 scalar M.lprob_new = 0 # natural logarithm of probability of the new model
 scalar M.lprob_old = 0 # natural logarithm of probability  of the old model
-scalar M.bic_correction = 0 # value for HBIC or IBIC calculation
+scalar M.bic_correction = 0 # value for HBIC or IBIC_LEGACY calculation
 matrix M.bhat_tmp = {} # temporary column vector containing the estimated coefficients for the current model (candidates)
 matrix M.bvar_tmp = {} # temporary column vector containing the variances of the coefficients for the current model (candidates)
 matrix M.X_new_num = {} # vector containing numbers of variables in the new model
@@ -1866,7 +1866,7 @@ endif
 # BIC version
 M.bic_type_name = M.BicTypes[M.bic_type]
 M.prior_based_bic = nelem(instrings(M.PriorBasedBic, M.bic_type_name)) &gt; 0
-if M.bic_type_name == &quot;HBIC&quot; || M.bic_type_name == &quot;IBIC&quot;
+if M.bic_type_name == &quot;HBIC&quot; || M.bic_type_name == &quot;IBIC_LEGACY&quot;
   M.bic_correction = log(.5*M.N/$pi)
 endif
 if M.prior_based_bic
@@ -2139,13 +2139,20 @@ if nelem(X) &gt; 0 || M.limited_y &amp;&amp; M.ordered
     M.lprob_new = -.5*$bic
   elif M.bic_type_name == &quot;HBIC&quot;
     M.lprob_new = $lnl - .5*$ncoeff*M.bic_correction
-  elif M.bic_type_name == &quot;IBIC&quot;
+  elif M.bic_type_name == &quot;IBIC&quot; || M.bic_type_name == &quot;IBIC_LEGACY&quot;
     if ESTIMATOR == &quot;ols&quot;
       vcv = $vcv*ols_to_mle_correct
     else
       vcv = $vcv
     endif
-    M.lprob_new = $lnl - .5*$ncoeff*M.bic_correction - 0.5*log(det(invpd(vcv)))
+    if M.bic_type_name == &quot;IBIC&quot;
+      # Eq. (20) of Bollen et al. (2012): average information I/N.
+      # Using the full-sample VCV eliminates the explicit log(N) term.
+      M.lprob_new = $lnl + .5*$ncoeff*log(2*$pi) + .5*ldet(vcv)	# ldet(invpd(vcv)) = -ldet(vcv) !!!
+    else
+      # Preserve the original calculation for reproducibility.
+      M.lprob_new = $lnl - .5*$ncoeff*M.bic_correction - 0.5*log(det(invpd(vcv)))
+    endif
   elif M.bic_type_name == &quot;EBIC&quot;
     M.lprob_new = -.5*$bic - M.model_prior_bic_log[M.k_new+1]
   endif
@@ -2945,7 +2952,7 @@ strings Integers = defarray(&quot;y_lag&quot;, &quot;with_const&quot;, &quot;mod
 strings Booleans = defarray(&quot;show_progress&quot;, &quot;do_plot&quot;)
 strings Scalars = defarray(&quot;avg_model_size&quot;, &quot;alpha&quot;, &quot;binary_threshold&quot;, &quot;gamma&quot;, &quot;a&quot;)
 strings ModelTypes = defarray(&quot;linear&quot;, &quot;logit&quot;, &quot;probit&quot;, &quot;poisson&quot;, &quot;tobit&quot;, &quot;intreg&quot;, &quot;mlogit&quot;)
-strings BicTypes = defarray(&quot;BIC&quot;, &quot;HBIC&quot;, &quot;IBIC&quot;, &quot;EBIC&quot;)
+strings BicTypes = defarray(&quot;BIC&quot;, &quot;HBIC&quot;, &quot;IBIC&quot;, &quot;EBIC&quot;, &quot;IBIC_LEGACY&quot;)
 strings ModelPriorTypes = defarray(&quot;none&quot;, &quot;Binomial&quot;, &quot;Beta-Binomial&quot;, &quot;custom&quot;)
 strings ConstTypes = defarray(&quot;Never&quot;, &quot;Always&quot;, &quot;Can be dropped&quot;)
 strings DataTransTypes = defarray(&quot;none&quot;, &quot;centering&quot;, &quot;standardizing&quot;)
@@ -2957,7 +2964,7 @@ else
   do_plot_tmp = 0
   do_show_progress = 0
 endif
-Overloadable[&quot;bic_type&quot;] = _(bic=1, hbic=2, ibic=3, ebic=4, valid=tolower(flatten(BicTypes, separator)))
+Overloadable[&quot;bic_type&quot;] = _(bic=1, hbic=2, ibic=3, ebic=4, ibic_legacy=5, valid=tolower(flatten(BicTypes, separator)))
 Overloadable[&quot;model_prior&quot;] = _(none=0, binomial=1, betabinomial=2, custom=3, valid=tolower(flatten(ModelPriorTypes, separator)))
 Overloadable[&quot;with_const&quot;] = _(never=0, always=1, canbedropped=2, valid=tolower(flatten(ConstTypes, separator)))
 Overloadable[&quot;do_joint&quot;] = _(none=0, dw1=1, dw2=2, ls1=3, ls2=4, sm=5, yq=6, myq=7, valid=&quot;none, DW1, DW2, LS1, LS2, SM, YQ, MYQ&quot;)
@@ -3143,8 +3150,8 @@ elif Options.verbosity &lt; 0 || Options.verbosity &gt; 2
   err += &quot;Verbosity takes the integer values in the range [0; 2]&quot;
 elif Options.data_trans &lt; 0 || Options.data_trans &gt; 2
   err += &quot;Parameter data_trans takes the integer values in the range [0; 2]&quot;
-elif Options.bic_type &lt; 1 || Options.bic_type &gt; 4
-  err += &quot;BIC type takes the integer values in the range [1; 4]&quot;
+elif Options.bic_type &lt; 1 || Options.bic_type &gt; nelem(BicTypes)
+  err += sprintf(&quot;BIC type takes the integer values in the range [1; %d]&quot;, nelem(BicTypes))
 elif Options.gamma &lt; 0 || Options.gamma &gt; 1
   err += &quot;Gamma for EBIC takes the real values in the range [0; 1]&quot;
 elif Options.binary_threshold &lt;= 0 || Options.binary_threshold &gt;= 1
