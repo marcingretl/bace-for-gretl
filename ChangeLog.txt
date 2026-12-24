@@ -1,0 +1,127 @@
+BACE — historical changelog (versions 1.0–3.21)
+================================================
+
+Archived from the changelog in doc/BACE.tex. New releases are recorded
+in CHANGELOG.md; this file is retained as a historical record.
+
+3.21
+----
+Memory-efficient execution, improved model prior summaries and MC3
+diagnostics:
+  - Corrected the information-matrix normalisation for IBIC (ibic, numeric
+    option 3); retained the previous formula as ibic_legacy (option 5) for
+    reproducibility. Other criterion identifiers are unchanged.
+  - Prior mean, standard deviation and distribution of model size for custom
+    individual inclusion probabilities, including the case where the empty
+    model is excluded.
+  - Numerically stable normalization of analytical model probabilities, fixing
+    the previous underflow workaround.
+  - Separate correlations between analytical and numerical model probabilities
+    for all distinct models occurring after burn-in and for models in the
+    ranking.
+  - New prob_corr_all and prob_corr_rank entries in the result bundle.
+  - Memory-efficient execution mode (lean, default), available for all
+    supported estimators, with the original fast mode available as an
+    alternative.
+  - Avoided bulk copying of the model cache during post-burn-in selection and
+    ranking.
+  - Poisson point forecasts no longer require unavailable forecast standard
+    errors; predictive standard deviations are reported as missing.
+
+3.2
+---
+Plots refactoring and small improvements
+  - Enhancements in the code for plotting graphs (kudos to Allin Cottrell).
+  - New "fitted" plot.
+  - Remove theta from package options.
+  - Model-averaged odds ratios (ORs) for binary and ordered logit models,
+    including posterior standard deviations.
+  - Some typo in BACE_parse.inp fixed.
+  - New "M.Yhat_index" entry for limited dependent models.
+  - New "M.X_individual_contrib" entry for individual contribution to
+    prediction.
+  - For ordered logit/probit, if any explanatory variable was removed from
+    xlist automatically, we drop such specification.
+  - Model-averaged average marginal effects (AMEs) for binary and ordered
+    logit/probit models; continuous regressors use derivatives and detected
+    0/1 regressors use average discrete changes.
+  - Extended printed output and result-bundle matrices for ORs, AMEs and
+    marginal-effect types.
+
+3.11
+----
+Prior Inclusion Probabilities parameter symbol changed:
+  - The symbol for Prior Inclusion Probabilities settings has been changed
+    from theta to psi. Note: For backward compatibility, in BACE 3.11, the use
+    of theta is still allowed. However, it will be fully removed in version
+    3.2.
+
+3.1
+---
+New features added and small updates:
+  - Some code cleanups.
+  - New "plotspec" entry and get rid of "_gui" option (which was only for
+    internal purposes anyway).
+  - Verbosity now takes integers in [0, 2].
+  - Apparatus for setting Prior Inclusion Probabilities.
+  - Possibility to set up hyperparameter a for Beta-binomial model prior
+    manually.
+  - Special code for handling locale-specific decimal point in plots (kudos to
+    Allin Cottrell).
+  - Small UMK1.gdt update.
+
+3.0
+---
+Massive changes and improvements — a new concept of the package:
+  - Extra package speed-up.
+  - New estimators added: logit (including ordered and multinomial), probit
+    (including ordered), tobit, poisson, and intreg.
+  - Fixed bug in checking collinearity of independent variables — now correct
+    estimator is used instead of hardwired OLS.
+  - Correct model priors for truncated distributions.
+  - New MC3 strategy: taken directly from BMA package.
+  - New jointness measures.
+  - New BACE() bundle-based interface (default).
+  - Fix bug in BACE_GUI() in constant type selection and general
+    reorganization of GUI interface.
+  - Fixed bug when "can be dropped" option is used.
+  - New model types.
+  - Updated docs.
+  - Adding possibility for centering or standardizing variables.
+  - New BIC versions.
+  - Graphs added.
+  - Overloading parameters in options bundle.
+  - Clean up the code.
+
+2.1
+---
+Version fixed to work with modern gretl's releases.
+
+2.0
+---
+MPI based version:
+  - Several MC3 chains in parallel.
+  - Used in Błażejowski, Kufel and Kwiatkowski (2020), DOI: 10.1002/jae.2760;
+    and Błażejowski, Kwiatkowski and Kufel (2020), DOI:
+    10.3390/econometrics8020021.
+Note: this version is buggy, outdated and should not be used anymore. What's
+more, it does not run on modern gretl's releases.
+
+1.2
+---
+Several changes:
+  - Some typos in output.
+  - Getting rid of calls to deprecated functions.
+  - New jointness measures.
+
+1.1
+---
+Several changes:
+  - Documentation in PDF.
+  - Fix of several issues and bugs for model with only one explanatory
+    variable and without constant.
+  - Change the option of the constant type from "random" to "can be dropped".
+
+1.0
+---
+Initial version.

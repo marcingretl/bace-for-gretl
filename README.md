@@ -4,10 +4,15 @@
 
 BACE combines classical parameter estimation (OLS or maximum likelihood) with approximations to Bayesian model probabilities. This makes it possible to account for **model uncertainty** without having to estimate a separate full Bayesian model for every candidate specification.
 
-**Current release:** 3.2  
+**Current release:** 3.21  
 **Authors:** Marcin Błażejowski and Jacek Kwiatkowski  
 **Official project:** [SourceForge](https://sourceforge.net/projects/bace-for-gretl/)  
 **Documentation:** [BACE manual (PDF)](https://gretl.sourceforge.net/current_fnfiles/unzipped/BACE.pdf)
+
+## Release history
+
+- [CHANGELOG.md](CHANGELOG.md) — changes since version 3.21 and future releases.
+- [ChangeLog.txt](ChangeLog.txt) — archived release history for versions 1.0–3.21.
 
 ## Supported models
 

@@ -4,11 +4,22 @@ TEXDIR = $(topsrc)/doc/tex
 PKG = BACE
 DOCDIR = $(topsrc)/addons/$(PKG)/doc
 
-SRCS = $(PKG).bib $(PKG).tex 
+PYTHON ?= python3
+CHANGELOG_FLAGS ?=
+SRCS = $(PKG).bib $(filter-out changelog.tex,$(wildcard *.tex)) changelog.tex
+
+.PHONY: FORCE
+.DEFAULT_GOAL := $(PKG).pdf
+
+changelog.tex: ../CHANGELOG.md ../ChangeLog.txt generate_changelog.py FORCE
+	$(PYTHON) generate_changelog.py $(CHANGELOG_FLAGS)
+
+FORCE:
+
 
 $(PKG).pdf: $(SRCS)
 	@pdflatex $(PKG) && bibtex $(PKG) && pdflatex $(PKG) && pdflatex $(PKG)
 	@if grep 'Rerun to get' $(PKG).log ; then pdflatex $(PKG) ; fi
 
 clean:
-	@rm -f *.log *.aux *.bbl *.blg *.toc *.out $(PKG).pdf
+	@rm -f *.log *.aux *.bbl *.blg *.toc *.out $(PKG).pdf changelog.tex

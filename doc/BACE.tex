@@ -51,126 +51,6 @@
 	
 	\tableofcontents
 	
-	\section*{Changelog}
-	\begin{description}
-		\item[3.21] Memory-efficient execution, improved model prior summaries and \MCcube diagnostics:
-			\begin{itemize}[label={--}]
-                \item Corrected the information-matrix normalisation for IBIC
-                    (\texttt{ibic}, numeric option 3); retained the previous
-                    formula as \texttt{ibic\_legacy} (option 5) for
-                    reproducibility. Other criterion identifiers are unchanged.
-				\item Prior mean, standard deviation and distribution of model size
-					for custom individual inclusion probabilities, including the case
-					where the empty model is excluded.
-				\item Numerically stable normalization of analytical model
-					probabilities, fixing the previous underflow workaround.
-				\item Separate correlations between analytical and numerical model
-					probabilities for all distinct models occurring after burn-in
-					and for models in the ranking.
-				\item New \texttt{prob\_corr\_all} and \texttt{prob\_corr\_rank}
-					entries in the result bundle.
-				\item Memory-efficient execution mode (\texttt{lean}, default),
-					available for all supported estimators, with the original
-					\texttt{fast} mode available as an alternative.
-				\item Avoided bulk copying of the model cache during
-					post-burn-in selection and ranking.
-                \item Poisson point forecasts no longer require unavailable
-                    forecast standard errors; predictive standard deviations
-                    are reported as missing.
-			\end{itemize}
-		\item[3.2] Plots refactoring and small improvements
-			\begin{itemize}[label={--}]
-				\item Enhancements in the code for plotting graphs
-					(kudos to Allin Cottrell).
-				\item New `fitted' plot.
-				\item Remove $\theta$ from package options.
-				% BACE 3.2: odds ratios and average marginal effects.
-				\item Model-averaged odds ratios (ORs) for binary and
-					ordered logit models, including posterior standard deviations.
-				\item Some typo in \texttt{BACE\_parse.inp} fixed.
-				\item New `M.Yhat\_index' entry for limited dependent models.
-				\item New `M.X\_individual\_contrib' entry for individual contribution to prediction.
-				\item For ordered logit/probit, if any explanatory variable was removed from
-					\texttt{xlist} automatically, we drop such specification.
-				\item Model-averaged average marginal effects (AMEs) for
-					binary and ordered logit/probit models; continuous
-					regressors use derivatives and detected 0/1 regressors
-					use average discrete changes.
-				\item Extended printed output and result-bundle matrices
-					for ORs, AMEs and marginal-effect types.
-			\end{itemize}
-		\item[3.11] Prior Inclusion Probabilities parameter symbol changed:
-			\begin{itemize}[label={--}]
-				\item The symbol for Prior Inclusion Probabilities settings
-					has been changed from $\theta$ to $\psi$. Note: For backward
-					compatibility, in \pkg{BACE} 3.11, the use of $\theta$ is
-					still allowed. However, it will be fully removed in version 3.2.
-			\end{itemize}
-		\item[3.1] New features added and small updates:
-			\begin{itemize}[label={--}]
-				\item Some code cleanups.
-				\item New `\texttt{plotspec}' entry and get rid of
-					`\texttt{\_gui}' option (which was only for
-					internal purposes anyway).
-				\item Verbosity now takes integers $\in [0;2]$.
-				\item Apparatus for setting Prior Inclusion Probabilities.
-				\item Possibility to set up hyperparameter~\textit{a}
-					for Beta-binomial model prior manually.
-				\item Special code for handling locale-specific decimal
-					point in plots (kudos to Allin Cottrell).
-				\item Small \texttt{UMK1.gdt} update.
-			\end{itemize}
-		\item[3.0] Massive changes and improvements --
-			a new concept of the package:
-			\begin{itemize}[label={--}]
-				\item Extra package speed-up.
-				\item New estimators added: logit (including ordered
-					and multinomial), probit (including ordered),
-					tobit, poisson, and intreg.
-				\item Fixed bug in checking collinearity of
-					independent variables -- now correct estimator
-					is used instead of hardwired OLS.
-				\item Correct model priors for truncated distributions.
-				\item New MC3 strategy: taken directly from BMA package.
-				\item New jointness measures.
-				\item New \texttt{BACE()} bundle-based interface (default).
-				\item Fix bug in \texttt{BACE\_GUI()} in constant type
-					selection and general reorganization of GUI interface.
-				\item Fixed bug when "can be dropped" option is used.
-				\item New model types.
-				\item Updated docs.
-				\item Adding possibility for centering or standardizing variables.
-				\item New BIC versions.
-				\item Graphs added.
-				\item Overloading parameters in options bundle.
-				\item Clean up the code.
-			\end{itemize}
-		\item[2.1] Version fixed to work with modern gretl's releases.
-		\item[2.0] MPI based version:
-			\begin{itemize}[label={--}]
-				\item Several \MCcube chains in parallel.
-				\item Used in \cite{Kufel_jae_2020,econometrics8020021}.
-			\end{itemize}
-			\textbf{Note}: this version is buggy, outdated and
-			should not be used anymore. What's more, it does not
-			run on modern gretl's releases.
-		\item[1.2] Several changes:
-			\begin{itemize}[label={--}]
-				\item Some typos in output.
-				\item Getting rid of calls to deprecated functions.
-				\item New jointness measures.
-			\end{itemize}
-		\item[1.1] Several changes:
-			\begin{itemize}[label={--}]
-				\item Documentation in PDF.
-				\item Fix of several issues and bugs for model with only one
-				explanatory variable and without constant.
-				\item Change the option of the constant type from "random"
-					to "can be dropped".
-			\end{itemize}
-		\item[1.0] Initial version.
-	\end{description}
-
 	\section*{To do}
 	\begin{itemize}
 		\item Simplify ``if'' condition for Y lags in \texttt{BACE\_estimate()}.
@@ -192,6 +72,10 @@
 	\listoffigures
 	\bibliographystyle{jae}
 	\bibliography{BACE}
+	\clearpage
+	\appendix
+	\section{Version history}
+	\input{changelog}
 \end{document}
 
 %%% Local Variables:
