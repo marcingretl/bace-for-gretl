@@ -326,6 +326,9 @@ function void BACE_summary (bundle *M)
             M.Yhat = M.Yhat .>= M.binary_threshold
         endif
         Yhat = M.Yhat
+        # A classifier can predict a single category for the whole sample.
+        # The predicted labels are discrete even in this degenerate case.
+        setinfo Yhat --discrete
         xtab_l = Y Yhat
         xtab xtab_l --zeros --no-totals --quiet
         M.contingency = $result

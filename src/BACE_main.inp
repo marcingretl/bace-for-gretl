@@ -15,7 +15,7 @@
    You should have received a copy of the GNU General Public License
    along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
-function void BACE_main (bundle *M)
+function string BACE_main (bundle *M)
     /*
        This is main BACE function with complete MC3 simulation procedure.
     */
@@ -29,12 +29,29 @@ function void BACE_main (bundle *M)
     scalar model_nr	# iteration number under which model's data are stored in matrices/arrays
     scalar model_nr_old
     bundle known_models
+    scalar fast = M.mode == "fast"
+    # Sample setting for prediction
+    if M.Npredict
+        smpl M.first_obs M.last_obs
+    endif
+    set loop_maxiter M.loop_maxiter
+
+    ##########################
+    # Part 1: Starting model #
+    ##########################
+
+    # We estimate starting model and construct starting mod_rank_struct and mod_rank
+    string err = BACE_initial_model(&M, fast)
+    if strlen(err)
+        return err
+    endif
+    # Do not allocate the potentially large MC3 cache until initialization
+    # has succeeded and a finite weight is available.
     matrix models_counter = zeros(M.Nrep+1) # this is because starting model has labeled as 1
     matrix models_lprob = zeros(M.Nrep+1)
     matrices models_estimates = array(M.Nrep+1)
     matrices models_structure = array(M.Nrep+1)
     matrix mod_struct_draw
-    scalar fast = M.mode == "fast"
     scalar fit_ok, initial_k
     scalar last_fitted_model = 0
     if fast && M.Npredict
@@ -47,35 +64,20 @@ function void BACE_main (bundle *M)
     else
         matrices models_yhat = array(0)
     endif
-    # Sample setting for prediction
-    if M.Npredict
-        smpl M.first_obs M.last_obs
-    endif
-    set loop_maxiter M.loop_maxiter
-
-    ##########################
-    # Part 1: Starting model #
-    ##########################
-
-    # We estimate starting model and construct starting mod_rank_struct and mod_rank
-    BACE_initial_model(&M)
-    fit_ok = BACE_estimate(&M, fast)
     initial_k = M.k_new
     M.lprob_old = M.lprob_new
     M.mod_struct_old = M.mod_struct_new
     model_id = sprintf("%d", M.mod_struct_old)[1:end-1] # we trim the "\n" at the end !!!
     model_nr = M.Nrep+1
     model_nr_old = model_nr
-    if fit_ok
-        last_fitted_model = model_nr
-    endif
+    last_fitted_model = model_nr
     known_models[model_id] = model_nr
     models_structure[model_nr] = M.mod_struct_new
     models_lprob[model_nr] = M.lprob_new
     models_estimates[model_nr] = M.bhat_tmp ~ M.bvar_tmp
     if fast
         models_yhat[model_nr] = M.Yhat
-        if M.Npredict && M.k_new
+        if M.Npredict
             models_forecasts[model_nr] = M.Yhat_predict ~ M.Yhat_predict_var
         endif
     endif
@@ -124,7 +126,7 @@ function void BACE_main (bundle *M)
                 models_estimates[model_nr] = M.bhat_tmp ~ M.bvar_tmp
                 if fast
                     models_yhat[model_nr] = M.Yhat
-                    if M.Npredict && M.k_new
+                    if M.Npredict
                         models_forecasts[model_nr] = M.Yhat_predict ~ M.Yhat_predict_var
                     endif
                 endif
@@ -159,4 +161,5 @@ function void BACE_main (bundle *M)
     BACE_collect_results(&M, &known_models, &models_counter,
       &models_lprob, &models_estimates, &models_structure,
       initial_k, last_fitted_model, &models_forecasts, &models_yhat)
+    return ""
 end function

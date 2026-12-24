@@ -82,10 +82,6 @@ function void check_ibic (series y, list X, const string model_type)
     loop i=1..A.Nrank
         matrix mask = A.mod_rank[i]
         check_matrix(mask, B.mod_rank[i], "ranked specification")
-        # BACE currently does not store a rank IC for a cut-points-only model.
-        if model_type == "logit" && sum(mask) == 0
-            continue
-        endif
         list Xfit = {}
         loop j=1..nelem(X)
             if mask[j]

@@ -104,7 +104,18 @@ function bundle BACE (list Y "Dependent variable(s)",
         if MODEL["Npredict"]
             smpl 1 MODEL["last_obs"]
         endif
-        BACE_main(&MODEL)
+        err = BACE_main(&MODEL)
+        if strlen(err)
+            set force_decpoint off
+            set warnings on
+            if $sysinfo["gui_mode"]
+                MODEL["err"] = err
+                printf "\nBACE error: %s\n", err
+                return MODEL
+            else
+                funcerr "@err !!!"
+            endif
+        endif
         BACE_summary(&MODEL)
 
         # we restore locale

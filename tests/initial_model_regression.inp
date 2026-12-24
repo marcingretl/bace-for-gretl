@@ -1,0 +1,364 @@
+# Run from trunk/tests:
+#   OMP_NUM_THREADS=1 gretlcli -b initial_model_regression.inp
+# Test prior draws separately from estimation and MC3.
+set verbose off
+include ../library_BACE.inp
+
+function void test_prior (const bundle M, const string label)
+    scalar ndraw = 12000
+    scalar allow_empty = M.with_const == 1 || M.ordered
+    scalar nm = 2^M.k
+    matrix count = zeros(nm,1)
+    matrix target = zeros(nm,1)
+    matrix mask
+    # Probability of each specific model, not just of its size.
+    loop i=0..nm-1
+        matrix mask = zeros(1,M.k)
+        scalar num = i
+        loop j=1..M.k
+            mask[j] = num % 2
+            num = floor(num/2)
+        endloop
+        if i || allow_empty
+            if M.prior_name == "custom"
+                target[i+1] = exp(sum(mask ? log(M.psi) : log(1-M.psi)))
+            elif M.prior_name == "none"
+                target[i+1] = 1/nm
+            else
+                target[i+1] = exp(M.model_prior_log[sum(mask)+1])
+            endif
+        endif
+    endloop
+    target /= sum(target)
+
+    loop i=1..ndraw
+        mask = BACE_draw_initial_mask(M)
+        assert(rows(mask) == 1 && cols(mask) == M.k)
+        assert(sum((mask .= 0)+(mask .= 1)) == M.k)
+        assert(allow_empty || sum(mask))
+        scalar id = 1
+        loop j=1..M.k
+            id += mask[j]*2^(j-1)
+        endloop
+        count[id]++
+    endloop
+    scalar discrepancy = max(abs(count/ndraw-target))
+    if discrepancy > 0.025
+        funcerr "Prior-mask distribution differs from target"
+    endif
+    printf "PASS %s; max absolute model-frequency error = %.5f\n", label, discrepancy
+end function
+
+function bundle prepare_start (list Y, list X, bundle opts)
+    bundle M
+    string err = BACE_bcheck(opts, &M, nelem(X))
+    assert(!strlen(err))
+    series y1 = Y[1]
+    series y2
+    if nelem(Y) == 2
+        y2 = Y[2]
+    endif
+    err = BACE_parse(&M, y1, varnames(Y), X, nelem(Y), y2, \
+        inbundle(opts, "avg_model_size") != 0, inbundle(opts, "Nrank") != 0)
+    if strlen(err)
+        funcerr err
+    endif
+    BACE_setup(&M, NA)
+    return M
+end function
+
+function void check_state (const bundle M)
+    assert(M.initial_attempts >= 1 && M.initial_attempts <= 100)
+    assert(M.initial_fit_attempts >= 1 && M.initial_fit_attempts <= M.initial_attempts)
+    assert(M.initial_model_size == sum(M.initial_model_mask))
+    assert(M.k_new == sum(M.mod_struct_new))
+    assert(M.initial_model_size == M.k_new)
+    assert(nelem(M.StartModel) == M.k_new)
+    assert(nelem(M.StartModel_b) > 0)
+    assert(!missing(M.lprob_new-M.lprob_new))
+    if M.k_new
+        matrix selected = selifc(M.var_numbers2[1,], M.mod_struct_new)
+        assert(sum(abs(selected-M.StartModel)) == 0)
+        assert(nelem(uniq(M.StartModel)) == M.k_new)
+    endif
+    assert(nelem(M.StartModel_xnames) == M.k_new + (M.with_const == 1))
+end function
+
+function bundle start (list Y, list X, bundle opts)
+    bundle M = prepare_start(Y,X,opts)
+    string err = BACE_initial_model(&M, 0)
+    if strlen(err)
+        funcerr err
+    endif
+    check_state(M)
+    return M
+end function
+
+function void check_null_forecast (list Y, list X, const string type)
+    bundle opts = _(alpha=1, Nrep=500, Npredict=20, do_plot=0, verbosity=0, \
+       show_progress=0, do_joint="none", model_prior="custom", psi=0.000001, model_type=type)
+    set seed 123456789
+    bundle A = BACE(Y,X,opts)
+    opts.mode = "fast"
+    set seed 123456789
+    bundle B = BACE(Y,X,opts)
+    assert(A.initial_model_size == 0 && B.initial_model_size == 0)
+    assert(A.mod_sizes[1,2] == 1 && B.mod_sizes[1,2] == 1)
+    assert(max(abs(A.Yhat_avg-B.Yhat_avg)) < 1e-8)
+    assert(sum(ok(A.Yhat_avg)) == nelem(A.Yhat_avg))
+    printf "PASS null forecast %s (%d outcomes)\n",type,nelem(Y)
+end function
+
+nulldata 240
+set seed 982143
+series x1 = normal()
+series x2 = normal()
+series x3 = normal()
+series z = 0.3*x1 - 0.2*x2 + 0.1*x3 + normal()
+series ybin = z > 0
+series yord = (z > -0.5) + (z > 0.5)
+series ypois = yord
+series ytob = z > 0 ? z : 0
+series lo = z-0.25
+series hi = z+0.25
+list X = x1 x2 x3
+list Yi = lo hi
+
+bundle opts = _(alpha=1, Nrep=500, do_plot=0, verbosity=0, show_progress=0, do_joint="none")
+# Each supported model prior, with and without the admissible empty model.
+strings priors = defarray("none","binomial","beta-binomial","custom")
+loop i=1..nelem(priors)
+    loop j=0..1
+        bundle p = opts
+        p.model_prior = priors[i]
+        p.with_const = j
+        if priors[i] == "custom"
+            matrix psi = {0.1;0.4;0.8}
+            rnameset(psi,X)
+            p.psi = psi
+        endif
+        bundle M = prepare_start(z, X, p)
+        string label = sprintf("%s, empty allowed=%d", priors[i],j)
+        test_prior(M,label)
+    endloop
+endloop
+
+# Extreme sparsity with an excluded empty model has no rejection loop.
+M = _(k=3, with_const=0, ordered=0, prior_name="custom", psi={1.0e-12,2.0e-12,3.0e-12})
+test_prior(M,"near-zero PIPs, conditional nonempty")
+printf "PASS exact conditional draw at tiny inclusion probabilities\n"
+
+# Wikinomia-sized mask, entirely synthetic, no full-model fit.
+matrix psi = ones(1,451)*0.01
+psi[1:3] = 0.999999
+psi[4:116] = 0.075
+M = _(k=451,with_const=0,ordered=1,prior_name="custom",psi=psi)
+scalar mean_size = 0
+loop i=1..2000
+    mean_size += sum(BACE_draw_initial_mask(M))
+endloop
+mean_size /= 2000
+assert(abs(mean_size-sum(psi)) < 0.5)
+printf "PASS 451 candidate mask: mean %.4f, prior expectation %.4f\n", mean_size, sum(psi)
+
+# Endpoint definitions and metadata, not just whether the call succeeds.
+opts.model_prior = "custom"
+opts.psi = 0.999999
+M = start(z,X,opts)
+assert(M.initial_model_size == 3 && M.initial_model_method == "prior")
+printf "PASS random full-model endpoint\n"
+opts.psi = 0.000001
+M = start(z,X,opts)
+assert(M.initial_model_size == 0 && M.initial_model_method == "prior")
+printf "PASS random intercept-only endpoint\n"
+
+opts.alpha = 0
+M = start(z,X,opts)
+assert(M.initial_model_size == 0)
+opts.with_const = 2
+M = start(z,X,opts)
+assert(M.initial_model_size == 1 && M.StartModel[1] == 0)
+opts.with_const = 1
+opts.model_type = "logit"
+M = start(yord,X,opts)
+assert(M.ordered && M.initial_model_size == 0)
+assert(nelem(M.StartModel_b.coeff) == M.cuts)
+printf "PASS alpha=0: fixed/optional constant and ordered cut points\n"
+
+# Alpha=1 with all estimators. Make the full-mask endpoint likely, so the
+# earlier missing metadata in that branch would be detected.
+opts.alpha = 1
+opts.psi = 0.999999
+opts.model_type = "linear"
+M = start(z,X,opts)
+opts.model_type = "logit"
+M = start(ybin,X,opts)
+M = start(yord,X,opts)
+opts.model_type = "probit"
+M = start(ybin,X,opts)
+M = start(yord,X,opts)
+opts.model_type = "mlogit"
+M = start(yord,X,opts)
+opts.model_type = "poisson"
+M = start(ypois,X,opts)
+opts.model_type = "tobit"
+M = start(ytob,X,opts)
+assert(nelem(M.n_censored) == 2)
+opts.model_type = "intreg"
+M = start(Yi,X,opts)
+assert(nelem(M.n_censored) == 4)
+printf "PASS alpha=1 for all nine estimator/link configurations\n"
+
+# An exact predictor of a binary outcome is not estimable by ordinary
+# logit. Find a fixed-seed sequence where the first mask contains it and
+# the subsequent draw does not. This exercises the real estimator error.
+series sep = ybin
+list Xsep = sep x2 x3
+opts.model_type = "logit"
+opts.alpha = 1
+opts.psi = 0.5
+M = prepare_start(ybin,Xsep,opts)
+scalar goodseed = 0
+loop i=1..100
+    set seed i
+    matrix trial1 = BACE_draw_initial_mask(M)
+    matrix trial2 = BACE_draw_initial_mask(M)
+    if trial1[1] && !trial2[1]
+        goodseed = i
+        break
+    endif
+endloop
+assert(goodseed > 0)
+set seed goodseed
+string err = BACE_initial_model(&M,0)
+assert(!strlen(err) && M.initial_attempts == 2)
+assert(strlen(M.initial_last_error) > 0 && M.initial_model_mask[1] == 0)
+check_state(M)
+printf "PASS failed first fit followed by valid prior draw\n"
+
+# Significance-based full-model failure falls back to the prior.
+opts.alpha = 0.6
+opts.psi = 0.000001
+M = start(ybin,Xsep,opts)
+assert(M.initial_model_method == "prior_fallback")
+assert(strlen(M.initial_last_error) > 0)
+printf "PASS failed reduction falls back to prior\n"
+
+# A fixed seed and a prior concentrated on a separated specification:
+# the bounded initialization must return an explanatory error.
+opts.alpha = 1
+opts.psi = 0.999999
+M = prepare_start(ybin,Xsep,opts)
+set seed 123456
+err = BACE_initial_model(&M,0)
+assert(strlen(err) > 0 && M.initial_attempts == 100)
+assert(M.initial_fit_attempts == 1)
+assert(nelem(M.StartModel_b) == 0)
+printf "PASS bounded failure after 100 draws (one unique failed fit)\n"
+
+# Check the public error path without attempting MC3.
+catch bundle bad = BACE(ybin,Xsep,opts)
+assert($error)
+printf "PASS public initialization failure is reported\n"
+
+# Exercise the public path and verbosity=2 for endpoint/censored models.
+opts.alpha = 0
+opts.psi = 0.5
+opts.verbosity = 2
+opts.model_type = "logit"
+bundle result = BACE(yord,X,opts)
+assert(result.initial_model_size == 0)
+opts.model_type = "tobit"
+result = BACE(ytob,X,opts)
+assert(nelem(result.n_censored) == 2)
+opts.model_type = "mlogit"
+result = BACE(yord,X,opts)
+assert(result.initial_model_size == 0)
+opts.alpha = 1
+opts.psi = 0.999999
+opts.model_type = "intreg"
+result = BACE(Yi,X,opts)
+assert(nelem(result.n_censored) == 4)
+printf "PASS public initial model printing (ordered, Tobit, multinomial, intreg)\n"
+opts.verbosity = 0
+
+# Random initialization must not depend on fast versus lean caching.
+opts.alpha = 1
+opts.model_type = "logit"
+opts.psi = 0.5
+opts.Npredict = 20
+opts.mode = "lean"
+set seed 123456789
+bundle A = BACE(yord,X,opts)
+opts.mode = "fast"
+set seed 123456789
+bundle B = BACE(yord,X,opts)
+assert(sum(abs(A.initial_model_mask-B.initial_model_mask)) == 0)
+assert(A.initial_fit_attempts == B.initial_fit_attempts)
+assert(max(abs(A.Post_Results-B.Post_Results)) < 1e-7)
+printf "PASS prior start and posterior agreement in fast/lean forecast runs\n"
+opts.Npredict = 0
+opts.mode = "lean"
+
+# Concentrate the prior on the cut-point-only model. Its forecasts,
+# cut points and model-size probability must survive averaging.
+opts.psi = 0.000001
+opts.Npredict = 20
+opts.mode = "lean"
+set seed 123456789
+A = BACE(yord,X,opts)
+opts.mode = "fast"
+set seed 123456789
+B = BACE(yord,X,opts)
+assert(A.initial_model_size == 0 && B.initial_model_size == 0)
+assert(A.mod_sizes[1,2] == 1 && B.mod_sizes[1,2] == 1)
+assert(max(abs(A.cuts_avg[,1]-A.StartModel_b.coeff)) < 1e-8)
+assert(max(abs(A.cuts_avg[,2]-A.StartModel_b.stderr)) < 1e-8)
+assert(max(abs(A.cuts_avg-B.cuts_avg)) < 1e-8)
+assert(max(abs(A.Yhat_avg-B.Yhat_avg)) < 1e-8)
+assert(max(abs(sumr(A.Yhat_avg)/(A.Nrep-A.Nburn)-1)) < 1e-8)
+assert(nelem(A.mod_rank_cuts_estimates[1]) == 2*nelem(A.StartModel_b.coeff))
+assert(nelem(A.mod_rank_bic[1]) == 1)
+printf "PASS cut-point-only model: forecast probability mass, rank and moments\n"
+opts.Npredict = 0
+opts.mode = "lean"
+
+# Other valid intercept-only or cut-point-only models also contribute
+# their forecast probabilities or means, and rank output remains printable.
+check_null_forecast(z,X,"linear")
+check_null_forecast(ybin,X,"logit")
+check_null_forecast(ybin,X,"probit")
+check_null_forecast(yord,X,"logit")
+check_null_forecast(yord,X,"probit")
+check_null_forecast(yord,X,"mlogit")
+check_null_forecast(ypois,X,"poisson")
+check_null_forecast(ytob,X,"tobit")
+check_null_forecast(Yi,X,"intreg")
+
+opts.model_type = "logit"
+opts.Npredict = 20
+opts.verbosity = 2
+opts.psi = 0.000001
+set seed 123456789
+result = BACE(yord,X,opts)
+assert(result.mod_sizes[1,2] == 1)
+printf "PASS cut-point-only ranked model printing\n"
+opts.Npredict = 0
+opts.verbosity = 0
+
+# Dynamic models: the custom log prior must include the actual lag bits,
+# not the temporary mask used to construct the estimator's X list.
+setobs 1 1990 --time-series
+opts.model_type = "linear"
+opts.alpha = 1
+opts.y_lag = 2
+opts.psi = 0.999999
+opts.bic_type = "bic"
+M = start(z,X,opts)
+assert(M.initial_model_size == 5 && sum(M.initial_model_mask[1:2]) == 2)
+assert(nelem(cnameget(M.initial_model_mask)) == M.k)
+scalar score = -.5*M.StartModel_b.bic + sum(M.initial_model_mask ? log(M.psi) : log(1-M.psi))
+assert(abs(M.lprob_new-score) < 1e-8)
+printf "PASS dynamic custom prior includes selected lag terms\n"
+
+printf "All initial-model regression checks passed.\n"

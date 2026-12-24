@@ -15,200 +15,200 @@
    You should have received a copy of the GNU General Public License
    along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
-function void BACE_initial_model (bundle *M)
-/*
-   Function creates list of variables in the initial model.
-   *M - pointer to the main bundle
-   #
-   Local variables:
-   Y		- dependent variable
-   max_k	- number of given indenpendent variables
-   X_list2	- M.X_list in a form of list (not matrix)
+function matrix BACE_draw_initial_mask (const bundle M)
+    /*
+       Draw a model from the configured prior. The mask is indexed by
+       M.var_numbers2, so ordering and uniqueness hold by construction.
+       When the empty model is inadmissible, draw from the conditional prior.
     */
-    # Local variables
-    string ESTIMATOR_OPTS = "--quiet"
+    scalar allow_empty = M.with_const == 1 || M.ordered
+    matrix mask = zeros(1, M.k)
 
-    # We set up estimator command
-    string ESTIMATOR = M.estimator
-
-    # If we have ordered/multinomial logit/probit we have to correct $ncoeff
-    scalar cuts = 0
-    scalar yvals = 1
-    if M.limited_y
-        cuts = M.cuts
-        if M.multinomial
-            yvals = nelem(M.yvals)-1
+    if M.prior_name == "custom" || M.prior_name == "none"
+        matrix psi = M.prior_name == "custom" ? M.psi : 0.5*ones(1,M.k)
+        if sum(ok(psi)) != M.k || min(psi) <= 0 || max(psi) >= 1
+            funcerr "BACE: invalid prior inclusion probabilities"
         endif
-    endif
-
-    # Do we have additional OPTS for estimator
-    if M.Y_censoring && ESTIMATOR == "tobit" || M.model_type == "mlogit"
-        ESTIMATOR_OPTS = sprintf("%s %s", M.estimator_opts, ESTIMATOR_OPTS)
-    endif
-
-    # Starting values of the local variables
-    if M.Npredict
-        if M.y_lag == 0
-            smpl 1 M.N
-        else
-            if M.CPU_num == 1
-                smpl $t1 M.last_obs
-            else
-                smpl M.last_obs-M.N+1 M.last_obs
-            endif
+        # For a nonempty model, sample the first inclusion conditional on
+        # at least one inclusion in the remaining positions. This avoids
+        # rejection sampling even when all prior probabilities are tiny.
+        matrix tail = zeros(1, M.k+1)
+        if !allow_empty
+            loop i=1..M.k
+                scalar j = M.k-i+1
+                tail[j] = psi[j] + (1-psi[j])*tail[j+1]
+            endloop
         endif
-    endif
-
-    # We re-create Y(s) and X-s
-    if inbundle(M, "Y2")
-        string Y1_name = M.Y_name
-        string Y2_name = M.Y_name2
-        series @Y1_name = M.Y
-        series @Y2_name = M.Y2
-        list YyY = @Y1_name @Y2_name
-    else
-        series YyY = M.Y
-    endif
-    if M.y_lag > 0
-        lags M.y_lag ; YyY
-    endif
-    list X_list2 = M.X_list
-    list last = {}
-    scalar max_k = cols(M.var_numbers2)
-
-    if M.alpha == 0 # Empty model (const only)
-        if M.with_const == 2
-            last += const
-            M.k_new = 1
-        else
-            M.k_new = 0
-        endif
-        if ESTIMATOR == "tobit"
-            if M.with_const == 1
-                tobit YyY const @ESTIMATOR_OPTS
-            else
-                tobit YyY last @ESTIMATOR_OPTS
-            endif
-            M.n_censored = { $model.n_left ; $model.n_right }
-            if inbundle($model, "normality_test")
-                M.normality_test = $model.normality_test
-            endif
-        endif
-    elif M.alpha == 1 # Trully random model
-        M.k_new = randint(0, max_k)
-        matrix last_tmp
-        if M.k_new > 0
-            if M.k_new == max_k # All variables in the starting model, nothing to draw
-                last = X_list2
-            else
-                loop i=1..M.k_new
-                    scalar accept = 0
-                    loop while (accept == 0)
-                        cand = transp(M.var_numbers2)[randint(1, max_k), 1]
-                        if inlist(last, cand) == 0
-                            last_tmp = last_tmp ~ {cand}
-                            accept = 1
-                        endif
-                    endloop
-                endloop
-                # We have to sort variables in created list
-                matrix last_mat = zeros(2, M.k_new)
-                last_mat[1,] = last_tmp
-                loop i=1..M.k_new
-                    loop j=1..max_k
-                        if last_mat[1,i] == M.var_numbers2[1,j]
-                            last_mat[2,i] = M.var_numbers2[2,j]
-                            break
-                        endif
-                    endloop
-                endloop
-                last_mat = transp(msortby(transp(last_mat),2))
-                # We verify if we don't have duplicated variables on a list
-                last_tmp = uniq(last_mat[1,])
-                if nelem(last_tmp) < M.k_new
-                    last = last_tmp
-                    M.k_new = nelem(last_tmp)
-                else
-                    last = last_mat[1,]
-                endif
-                if M.with_const == 1
-                    @ESTIMATOR YyY const last @ESTIMATOR_OPTS
-                else
-                    @ESTIMATOR YyY last @ESTIMATOR_OPTS
-                endif
-                last = $xlist
-                if M.with_const == 1
-                    last -= const
-                    M.k_new = ($ncoeff/yvals)-1
-                else
-                    if M.model_type == "mlogit"
-                        M.k_new = $ncoeff/yvals
-                    else
-                        M.k_new = $ncoeff-cuts
-                    endif
-                endif
-                M.StartModel_b = $model
-                strings M.StartModel_xnames = varnames($xlist)
-            endif
-        endif
-        if M.censored_y
-            if M.k_new == max_k
-                @ESTIMATOR YyY const last @ESTIMATOR_OPTS
-            elif M.k_new == 0 && ESTIMATOR == "intreg"
-                intreg YyY const @ESTIMATOR_OPTS
-            endif
-            M.StartModel_b = $model
-            strings M.StartModel_xnames = varnames($xlist)
-            M.n_censored = { $model.n_left ; $model.n_right }
-            if ESTIMATOR == "intreg"
-                M.n_censored = M.n_censored | { $model.n_both ; $model.n_point }
-            endif
-            if inbundle($model, "normality_test")
-                M.normality_test = $model.normality_test
-            endif
-        endif
-    else
-        # Model reduced at given alpha
-        if M.with_const == 1
-            @ESTIMATOR YyY const X_list2 @ESTIMATOR_OPTS
-        else
-            @ESTIMATOR YyY X_list2 @ESTIMATOR_OPTS
-        endif
-        if nelem($xlist) > 1
-            omit --auto=M.alpha --silent
-        endif
-        last = $xlist
-        if M.with_const == 1
-            last -= const
-            M.k_new = ($ncoeff/yvals)-1
-        else
-            if M.model_type == "mlogit"
-                M.k_new = $ncoeff/yvals
-            else
-                M.k_new = $ncoeff-cuts
-            endif
-        endif
-        M.StartModel_b = $model
-        strings M.StartModel_xnames = varnames($xlist)
-        if ESTIMATOR == "tobit"
-            M.n_censored = { $model.n_left ; $model.n_right }
-            if inbundle($model, "normality_test")
-                M.normality_test = $model.normality_test
-            endif
-        endif
-    endif
-
-    # Starting values
-    matrix M.StartModel = last
-    matrix M.mod_struct_new = zeros(1,M.k)
-
-    # Setting 1 for variables in current draw
-    loop i=1..cols(M.StartModel)
+        scalar any_selected = allow_empty
         loop j=1..M.k
-            if M.var_numbers2[1,j] == M.StartModel[i]
-                M.mod_struct_new[M.var_numbers2[2,j]-1] = 1
+            scalar p = any_selected ? psi[j] : psi[j]/tail[j]
+            mask[j] = randgen1(u,0,1) < p
+            any_selected = any_selected || mask[j]
+        endloop
+    else
+        # For exchangeable priors, the probability of a model size s
+        # is bincoeff(k,s) times the probability of a particular model.
+        # Accumulate log binomial coefficients without overflowing.
+        matrix logmass = M.model_prior_log
+        scalar logchoose = 0
+        loop s=1..M.k
+            logchoose += log(M.k-s+1) - log(s)
+            logmass[s+1] += logchoose
+        endloop
+        scalar first = allow_empty ? 1 : 2
+        matrix logw = logmass[first:end]
+        if sum(ok(logw-logw)) != nelem(logw)
+            funcerr "BACE: non-finite prior model-size weights"
+        endif
+        matrix w = exp(logw-max(logw))
+        scalar u = randgen1(u,0,1)*sum(w)
+        scalar size = M.k
+        loop j=1..nelem(w)
+            u -= w[j]
+            if u < 0
+                size = j+first-2
                 break
             endif
         endloop
+
+        # Uniform sampling without replacement conditional on size.
+        # Scan the pool once, including each index with probability
+        # remaining / number of positions still available.
+        scalar remaining = size
+        loop j=1..M.k
+            if remaining == 0
+                break
+            endif
+            if randgen1(u,0,1) < remaining/(M.k-j+1)
+                mask[j] = 1
+                remaining--
+            endif
+        endloop
+    endif
+
+    return mask
+end function
+
+function string BACE_reduced_initial_mask (bundle *M)
+    /*
+       Preserve the significance-based initialization (0 < alpha < 1).
+       Only the mask is retained; BACE_estimate fits the actual starting
+       specification and records its results in exactly the usual way.
+    */
+    string ESTIMATOR = M.estimator
+    string OPTS = "--quiet"
+    if (M.Y_censoring && ESTIMATOR == "tobit") || M.model_type == "mlogit"
+        OPTS = M.estimator_opts ~ " --quiet"
+    endif
+
+    series YyY = M.Y
+    if M.y_lag
+        lags M.y_lag ; YyY
+    endif
+    list X = M.X_list
+    if M.with_const == 1
+        X = const X
+    endif
+    catch @ESTIMATOR YyY X @OPTS
+    scalar err = $error
+    if err
+        return sprintf("full-model estimation: %s", errmsg(err))
+    endif
+    if nelem($xlist) > 1
+        catch omit --auto=M.alpha --silent
+        err = $error
+        if err
+            return sprintf("significance-based reduction: %s", errmsg(err))
+        endif
+    endif
+
+    matrix selected = $xlist
+    matrix M.mod_struct_new = zeros(1,M.k)
+    if nelem(selected)
+        loop j=1..M.k
+            M.mod_struct_new[j] = sum(selected .= M.var_numbers2[1,j]) > 0
+        endloop
+    endif
+    return ""
+end function
+
+function string BACE_initial_model (bundle *M, const bool get_predictions[1])
+    /*
+       Find a valid initial state via the shared BACE_estimate function.
+       No unsuccessful fit is inserted into the MC3 cache. All attempts
+       use the same configured estimation sample as the subsequent chain.
+    */
+    M.StartModel_b = _()
+    M.StartModel = {}
+    strings M.StartModel_xnames = array(0)
+    M.initial_model_mask = {}
+    M.initial_model_size = NA
+    M.n_censored = {}
+    M.normality_test = _()
+    scalar M.initial_attempts = 0
+    scalar M.initial_fit_attempts = 0
+    bundle failed_masks
+    string M.initial_model_method = ""
+    string M.initial_last_error = ""
+    string err = ""
+    scalar random_start = M.alpha == 1
+    scalar allow_empty = M.with_const == 1 || M.ordered
+
+    if M.alpha == 0
+        M.initial_model_method = "constant_or_cutpoints"
+        M.mod_struct_new = zeros(1,M.k)
+        if M.with_const == 2
+            # The optional constant is the final candidate in BACE_setup.
+            M.mod_struct_new[M.k] = 1
+        endif
+    elif M.alpha < 1
+        M.initial_model_method = "reduced"
+        err = BACE_reduced_initial_mask(&M)
+        if strlen(err)
+            M.initial_last_error = err
+            M.initial_model_method = "prior_fallback"
+            random_start = 1
+        endif
+    else
+        M.initial_model_method = "prior"
+    endif
+
+    scalar max_attempts = M.alpha == 0 ? 1 : 100
+    loop attempt=1..max_attempts
+        if random_start
+            M.mod_struct_new = BACE_draw_initial_mask(M)
+        endif
+        M.initial_attempts = attempt
+        M.k_new = sum(M.mod_struct_new)
+
+        if M.k_new || allow_empty
+            # A failed mask need not be fitted again during initialization.
+            # The draw still counts towards the bounded retry budget.
+            string model_id = sprintf("%d", M.mod_struct_new)[1:end-1]
+            if inbundle(failed_masks, model_id)
+                continue
+            endif
+            M.initial_fit_attempts++
+            scalar fit_ok = BACE_estimate(&M, get_predictions, 0, 1)
+            if fit_ok
+                M.StartModel = selifc(M.var_numbers2[1,], M.mod_struct_new)
+                M.initial_model_size = M.k_new
+                M.initial_model_mask = M.mod_struct_new
+                cnameset(M.initial_model_mask, M.all_names_sp_m[(1+(M.with_const == 1)):end])
+                return ""
+            endif
+            M.initial_last_error = M.initial_fit_error
+            failed_masks[model_id] = 1
+        else
+            M.initial_last_error = "empty specification is inadmissible"
+        endif
+
+        if M.alpha > 0 && !random_start
+            M.initial_model_method = "prior_fallback"
+            random_start = 1
+        endif
     endloop
+
+    return sprintf("No estimable initial model after %d candidate(s), %d fit(s): %s", \
+                   M.initial_attempts, M.initial_fit_attempts, M.initial_last_error)
 end function

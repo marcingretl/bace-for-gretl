@@ -171,14 +171,16 @@ function void BACE_collect_results (bundle *M, bundle *known_models,
                 var_idx = transp(mshape(var_idx', yvals*nelem(var_idx), 1))
             endif
             M.mod_rank_estimates[i] = model_estimates[,1] ~ sqrt(model_estimates[,2]) ~ transp(var_idx)
-            if M.model_prior == 3
-                M.mod_rank_bic[i] = -2 * (M.mod_rank_prob[i] - sum(mod_struct ? log(M.psi) : log(1-M.psi)))
-            else
-                M.mod_rank_bic[i] = -2 * (M.mod_rank_prob[i] - M.model_prior_log[sum(mod_struct)+1])
-            endif
-            if M.limited_y && M.ordered
-                M.mod_rank_cuts_estimates[i] = model_cuts[,1] ~ sqrt(model_cuts[,2])
-            endif
+        endif
+        # The cut-point-only model has no slope estimates but has a valid
+        # evidence approximation and estimated cut points.
+        if M.model_prior == 3
+            M.mod_rank_bic[i] = -2 * (M.mod_rank_prob[i] - sum(mod_struct ? log(M.psi) : log(1-M.psi)))
+        else
+            M.mod_rank_bic[i] = -2 * (M.mod_rank_prob[i] - M.model_prior_log[sum(mod_struct)+1])
+        endif
+        if M.limited_y && M.ordered
+            M.mod_rank_cuts_estimates[i] = model_cuts[,1] ~ sqrt(model_cuts[,2])
         endif
     endloop
 
@@ -245,12 +247,9 @@ function void BACE_collect_results (bundle *M, bundle *known_models,
             endif
             model_yhat = Replay.Yhat
             if M.Npredict
-                # Follow the same rule used by the fast cache, including the
-                # treatment of empty models in the existing forecast code.
-                model_forecast = {}
-                if Replay.k_new
-                    model_forecast = Replay.Yhat_predict ~ Replay.Yhat_predict_var
-                endif
+                # Every estimable model contributes forecasts, including
+                # specifications with only an intercept or cut points.
+                model_forecast = Replay.Yhat_predict ~ Replay.Yhat_predict_var
                 # Preserve the legacy scratch fields in the returned bundle.
                 if model_id == last_fitted_model
                     M.Yhat_predict = Replay.Yhat_predict
@@ -285,11 +284,6 @@ function void BACE_collect_results (bundle *M, bundle *known_models,
             else
                 bhat_avg[var_idx] += weight * bhat
                 bvar_avg[var_idx] += weight * (model_estimates[,2] + bhat .^ 2)
-                if M.limited_y && M.ordered
-                    bhat = model_cuts[,1]
-                    cutshat_avg += weight * bhat
-                    cutsvar_avg += weight * (model_cuts[,2] + bhat .^ 2)
-                endif
             endif
 
             if M.estimator == "logit" && !M.multinomial && mod_struct_sum
@@ -416,14 +410,19 @@ function void BACE_collect_results (bundle *M, bundle *known_models,
                     mfx_sum[ix,] += weight * mfx_contrib
                 endloop
             endif
-
-            if mod_struct_sum
-                mod_sizes[mod_struct_sum] += weight
-            else
-                M.empty_model_count = weight
-            endif
-            var_prob += weight * mod_struct
         endif
+        # Cut points exist even when all slope coefficients are excluded.
+        if M.limited_y && M.ordered
+            matrix cut_beta = model_cuts[,1]
+            cutshat_avg += weight * cut_beta
+            cutsvar_avg += weight * (model_cuts[,2] + cut_beta.^2)
+        endif
+        if mod_struct_sum
+            mod_sizes[mod_struct_sum] += weight
+        else
+            M.empty_model_count = weight
+        endif
+        var_prob += weight * mod_struct
 
         # Yhat
         if M.y_lag

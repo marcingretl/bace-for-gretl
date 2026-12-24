@@ -148,8 +148,8 @@ jointness analysis; possible values are: 0---none,
 (see Section~\ref{sec:jointness_measures});
 
 \baceopts{scalar Options["alpha"] = alpha_tmp}: the significance
-level for the initial model, where \gretlcmd{scalar alpha_tmp}
-takes the following values:
+level or randomization control for the initial model, where
+\gretlcmd{scalar alpha_tmp} takes the following default values:
 \begin{equation}
 	\texttt{\lstinline!alpha\_tmp!} = \left\{
 	\begin{array}{cll}
@@ -159,6 +159,42 @@ takes the following values:
 	\right.
 	\label{eq:alpha_tmp_setup}
 \end{equation}
+
+The initialization rules are as follows:
+\begin{itemize}
+    \item $\alpha=0$: start with a constant-only model (including the
+    optional constant if it is a candidate) or, for an ordered response,
+    a cut-point-only model. This option is not available if neither a
+    constant nor cut points can identify the empty specification.
+    \item $0<\alpha<1$: estimate the complete candidate specification
+    and reduce it at the specified significance level. If this procedure
+    or estimation of the reduced model fails, fall back to random
+    initialization.
+    \item $\alpha=1$: draw the initial inclusion vector from the
+    configured model prior, conditional on a nonempty specification
+    if the empty model is inadmissible. For interval regression, only
+    this option is available.
+\end{itemize}
+For a custom prior the components are Bernoulli draws with probabilities
+$\psi_j$ (conditioned on at least one inclusion when necessary).
+For an exchangeable model prior, the probability of drawing model size
+$s$ is proportional to $\binom{k}{s}p(M_s)$, where $p(M_s)$ is the
+prior probability of any particular model of size $s$. Conditional on
+size, the subset is drawn uniformly without replacement. With no
+explicit model prior, each model has the same initial probability.
+
+A random start is accepted only after successfully estimating the
+requested specification and obtaining a finite log model weight.
+Initialization tries at most 100 candidate masks, omitting repeated
+failed fits; a deterministic $\alpha=0$ start is attempted only once.
+These attempts are separate from MC$^3$ iterations and do not enter
+posterior frequencies. The returned bundle contains
+\texttt{initial\_model\_method}, \texttt{initial\_model\_mask},
+\texttt{initial\_model\_size}, \texttt{initial\_attempts},
+\texttt{initial\_fit\_attempts} and \texttt{initial\_last\_error}.
+The fit count excludes the full-model fit and omission steps used
+to propose a significance-based start. Random initialization consumes
+random numbers differently from previous versions.
 
 \baceopts{scalar Options["Nrank"] = 5}:
 the requested number of top-ranked models to be printed (the default
