@@ -39,31 +39,11 @@ function void BACE_setup (bundle *M, int Norig)
     # Local variables - presets					  #
     ###############################################
     if M.limited_y
-        scalar M.ordered = 0
-        scalar M.cuts = 0
-        scalar M.multinomial = 0
+        # Response type, cut points and category labels were established
+        # by BACE_parse using the response-only likelihood.
         scalar M.correctly_predicted = NA
         matrix M.Yhat = {}
         matrix M.contingency = {}
-        matrix M.yvals = {}
-        strings M.cuts_names = array(0)
-        # We check if we have ordered version
-        tmp_str = M.estimator
-        if M.model_type == "mlogit"
-            @tmp_str Y X_list --multinomial --quiet
-        else
-            @tmp_str Y X_list --quiet
-        endif
-        if inbundle($model, "ordered")
-            M.ordered = 1
-            M.cuts = $model["ncoeff"] - $model["nx"]
-            M.cuts_names = $model["parnames"][end-M.cuts+1:end]
-            M.yvalues = values(Y)
-            M.with_const = 0
-        elif inbundle($model, "multinom")
-            M.multinomial = 1
-            M.yvals = $model["yvals"]
-        endif
     endif
     if M.with_const == 1
         string M.const_type = M.ConstTypes[2]
@@ -240,7 +220,7 @@ function void BACE_setup (bundle *M, int Norig)
             psi_tmp *= NA
             psi_names = rows(M.psi) == 1 ? cnameget(M.psi) : rnameget(M.psi)
             if !nelem(psi_names)
-                return "Prior Inclusion Probabilities (psi) does not have variables names"
+                funcerr "Prior Inclusion Probabilities (psi) matrix does not have variable names"
             endif
             loop foreach x X_list
                 loop i=1..nelem(psi_names)

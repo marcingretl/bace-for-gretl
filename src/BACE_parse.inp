@@ -20,20 +20,15 @@ function string BACE_parse (bundle *M,
                             strings Y_names,
                             list X_list,
                             int nY[1],
-                            series Y2[null])
+                            series Y2[null],
+                            const bool avg_size_given[1],
+                            const bool nrank_given[1])
     /*
-       Function parses given parameters end checks several conditions:
-       M		- pointer to the bundle
-       Y		- dependent variable(s)
-       Y_names	- name(s) of dependent variable(s)
-       X_list	- list of given independent variables
-       nY 		- number of Y variables (used only for intreg)
-       Y2 		- the second Y series (right bounds for intreg)
-       #
-       Returns: string err holding the first error found in given dataset or parameters
+       Validate the response, options and candidate regressors.
+       Identify discrete-response models using an intercept-only fit,
+       never by fitting the entire candidate specification.
     */
 
-    # We setup estimator
     if M.model_type == "linear"
         string M.estimator = "ols"
     elif M.model_type == "mlogit"
@@ -42,139 +37,143 @@ function string BACE_parse (bundle *M,
         string M.estimator = M.model_type
     endif
 
-    # Local variables
-    scalar k = nelem(X_list) + M.y_lag + (M.with_const > 1)
-    if nY == 1
-        matrix Y_uniq = uniq(Y)
-    else
-        matrix Y_uniq = uniq(Y + Y2)
-    endif
     string Y_name = Y_names[1]
-    string err = ""
     string ESTIMATOR = M.estimator
     string tmp_str
     scalar err_nr
 
-    #################################################################################
-    #	Critical problems 															#
-    #################################################################################
-    # We check if we have at least two possible explanatory variables
-    if k < 2
-        err = "We must have at least 2 explanatory variables to run BACE analysis"
-    endif
-
-    # We check if Y variable "is discrete" or "count data" in case of non-OLS model
-    if M.limited_y && sum(Y_uniq - int(Y_uniq)) > 0
-        err = "The dependent variable is not discrete"
-    elif M.model_type == "poisson" && (sum(Y_uniq - int(Y_uniq)) > 0 || max(Y) <= 1)
-        err = "The dependent variable must be count data"
-    endif
-
-    # We check if we have more than 1 Y only for intreg
-    if nY > 1 && M.model_type != "intreg"
-        err = sprintf("You cannot specify %d Y variables for %s model", nY, M.model_type)
-    endif
-
-    # We check impossible options for models
-    if ESTIMATOR == "intreg" && M.with_const != 1
-        err = "Interval regression model must include constant"
-    elif ESTIMATOR == "intreg" && M.y_lag
-        err = "Interval regression model must not include lagged dependent variable"
-    endif
-
-    # We check if average model size is within 0 and K
-    if M.avg_model_size <= 0 || M.avg_model_size >= k
-        err = "Average model size should be greater than 0 and lower than K"
-    endif
-
-    # We check if aplha values
-    if M.alpha == 0 && M.with_const == 0
-        err = "We cannot have empty initial model (alpha=0) when we don't have constant"
-    elif M.model_type == "intreg" && M.alpha != 1
-        err = "For interval regression model we must have alpha=1"
-    endif
-
-    # We check if number of models in ranking is not greater than 2^K (model space)
-    if M.Nrank > 2^(k+M.y_lag)
-        err = "Number of the top ranked models cannot be greater than 2^K (space of parameters)"
-    endif
-
-    # We check if we have y_lag only in case of linear model for time-series
-    if M.y_lag > 0 && (M.model_type != "linear" || $datatype != 2)
-        string datatype
-        if $datatype == 1
-            datatype = "cross-sectional (undated) data"
-        elif $datatype == 2
-            datatype = "time-series data"
-        elif $datatype == 3
-            datatype = "panel data"
+    # Check response count and incompatible options first.
+    if M.model_type == "intreg"
+        if nY != 2
+            return "Interval regression requires exactly two dependent variables (lower and upper bounds)"
+        elif M.with_const != 1
+            return "Interval regression model must include constant"
+        elif M.y_lag
+            return "Interval regression model must not include lagged dependent variable"
+        elif M.alpha != 1
+            return "For interval regression model we must have alpha=1"
         endif
-        err = sprintf("You try to estimate %s model for %s => you cannot have lagged %s", M.model_type, datatype, Y_name)
+    elif nY != 1
+        return sprintf("You cannot specify %d Y variables for %s model", nY, M.model_type)
     endif
 
-    # If we found critical problem then interupt
-    if strlen(err)
-        return err
+    if M.y_lag > 0 && (M.model_type != "linear" || $datatype != 2)
+        return "Lagged dependent variables are supported only in linear time-series models"
     endif
 
-    #################################################################################
-    #	Non-critical problems 														#
-    #################################################################################
-    # We check if given X_list does not include Y
-    if inlist(X_list, Y_name) != 0
-        X_list -= X_list[inlist(X_list, Y_name)]
-        k -= 1
-        print "Dependent variable was removed from the X list."
-    endif
-
-    # We check if given X_list does not include lagged Y
-    if M.y_lag > 0
-        loop i=1..M.y_lag
-            tmp_str = Y_name ~ "_" ~ "$i"
-            if inlist(X_list, tmp_str) != 0
-                X_list -= X_list[inlist(X_list, tmp_str)]
-                k -= 1
-                printf "Lag %d of dependent viariable (%s) was removed from the X list.\n", i, tmp_str
+    if M.limited_y || M.model_type == "poisson"
+        matrix Y_uniq = uniq(Y)
+        if M.limited_y
+            if nelem(Y_uniq) < 2
+                return "The dependent variable must have at least two distinct values"
+            elif sum(abs(Y_uniq - int(Y_uniq))) > 0
+                return "The dependent variable is not discrete"
             endif
-        endloop
+        elif sum(abs(Y_uniq - int(Y_uniq))) > 0 || min(Y_uniq) < 0 || max(Y_uniq) <= 1
+            return "The dependent variable must be count data"
+        endif
     endif
 
-    # We check if given X_list does not include const
-    if inlist(X_list, const) != 0
+    # Clean the candidate list before counting or checking its columns.
+    loop foreach yn Y_names
+        tmp_str = "$yn"
+        if inlist(X_list, tmp_str)
+            X_list -= X_list[inlist(X_list, tmp_str)]
+            printf "Dependent variable %s was removed from the X list.\n", tmp_str
+        endif
+    endloop
+
+    loop i=1..M.y_lag
+        tmp_str = Y_name ~ "_" ~ "$i"
+        if inlist(X_list, tmp_str)
+            X_list -= X_list[inlist(X_list, tmp_str)]
+            printf "Lag %d of dependent variable (%s) was removed from the X list.\n", i, tmp_str
+        endif
+    endloop
+
+    if inlist(X_list, const)
         X_list -= const
-        k -= 1
         print "Const was removed from the X list."
     endif
 
-    # We check if given variables are not co-linear
-    if nelem(X_list)
-        if M.y_lag
-            catch @ESTIMATOR Y Y(-1 to -M.y_lag) X_list const --quiet
-            err_nr = $error
+    # The null likelihood is enough to identify binary, ordered and
+    # multinomial responses, including gretl's exact cut-point names.
+    # In particular, a failure of a large unrestricted MLE is not a
+    # collinearity diagnostic.
+    scalar M.ordered = 0
+    scalar M.multinomial = 0
+    scalar M.cuts = 0
+    strings M.cuts_names = array(0)
+    matrix M.yvals = {}
+    if M.limited_y
+        if M.model_type == "mlogit"
+            catch logit Y const --multinomial --quiet
         else
-            if ESTIMATOR == "intreg"
-                catch intreg Y Y2 X_list const --quiet
-                err_nr = $error
-            elif M.model_type == "mlogit"
-                catch logit Y const X_list --multinomial --quiet
-                err_nr = $error
-            else
-                catch @ESTIMATOR Y X_list const --quiet
-                err_nr = $error
-            endif
+            catch @ESTIMATOR Y const --quiet
         endif
+        err_nr = $error
         if err_nr
-            return sprintf("We could not estimate %s model: %s", M.model_type, errmsg(err_nr))
+            return sprintf("Could not estimate the response-only %s model: %s", M.model_type, errmsg(err_nr))
         endif
-        if $ncoeff < k + 1 - (M.with_const == 2)
-            X_list = $xlist - const
-            if M.y_lag
-                loop i=1..M.y_lag
-                    X_list = X_list - Y_$i
-                endloop
-            endif
-            print "Some of the independent variables were colinear and were dropped."
+        if inbundle($model, "ordered")
+            M.ordered = 1
+            M.cuts = $model.ncoeff - $model.nx
+            M.cuts_names = $model.parnames[end-M.cuts+1:end]
+            M.yvalues = values(Y)
+            M.with_const = 0
+        elif inbundle($model, "multinom")
+            M.multinomial = 1
+            M.yvals = $model.yvals
         endif
+        if M.model_type == "mlogit" && !M.multinomial
+            return "Could not identify a multinomial response"
+        endif
+    endif
+
+    # Count the actual search dimensions, including optional const and lags.
+    scalar k = nelem(X_list) + M.y_lag + (M.with_const == 2)
+    if k < 2
+        return "We must have at least 2 explanatory variables to run BACE analysis"
+    endif
+    if !avg_size_given
+        M.avg_model_size = k / 2
+    endif
+    if (M.model_prior == 1 || M.model_prior == 2) && (M.avg_model_size <= 0 || M.avg_model_size >= k)
+        return "Average model size should be greater than 0 and lower than K"
+    endif
+    if M.alpha == 0 && M.with_const == 0 && !M.ordered
+        return "We cannot have empty initial model (alpha=0) when we don't have constant"
+    endif
+    if !nrank_given
+        M.Nrank = xmin(2^(k-1), 5)
+    endif
+    if M.Nrank < 1
+        return "Number of top ranked models must be positive"
+    elif k < 53
+        scalar space = 2^k - (M.with_const != 1 && !M.ordered)
+        if M.Nrank > space
+            return "Number of top ranked models exceeds the model space"
+        endif
+    endif
+
+    # Diagnose linear dependencies in the design, independently of Y and
+    # without estimating any full regression. Include const for ordered
+    # models too: an intercept is not identified separately from the cuts.
+    # Do not silently drop a candidate, as that changes the prior space.
+    list Z = X_list
+    if M.y_lag
+        Z = lags(M.y_lag, Y) Z
+    endif
+    if M.with_const != 0 || M.ordered
+        Z = const Z
+    endif
+    matrix D = {Z}
+    if rows(D) < cols(D)
+        return sprintf("The candidate design has %d observations and %d columns: full column rank is impossible", rows(D), cols(D))
+    endif
+    scalar design_rank = rank(D)
+    if design_rank < cols(D)
+        return sprintf("The candidate design is rank deficient (rank %d of %d columns); resolve exact dependencies before BACE", design_rank, cols(D))
     endif
 
     series M.Y = Y
@@ -185,5 +184,5 @@ function string BACE_parse (bundle *M,
         string M.Y_name2 = Y_names[2]
     endif
 
-    return err
+    return ""
 end function

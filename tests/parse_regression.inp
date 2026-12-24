@@ -1,0 +1,95 @@
+# Run from trunk/tests:
+#   OMP_NUM_THREADS=1 gretlcli -b parse_regression.inp
+# Tests the parsing and setup stages without running an MC3 chain.
+set verbose off
+include ../library_BACE.inp
+
+function bundle parsed (series y, list X, bundle opts, const string expected)
+    bundle M
+    string err = BACE_bcheck(opts, &M, nelem(X))
+    assert(strlen(err) == 0)
+    list Y = y
+    err = BACE_parse(&M, y, varnames(Y), X, 1, null, \
+        inbundle(opts, "avg_model_size") != 0, inbundle(opts, "Nrank") != 0)
+    if strlen(expected)
+        if strstr(err, expected) == ""
+            printf "Expected error containing '%s'; got '%s'\n", expected, err
+            funcerr "Unexpected validation result"
+        endif
+    elif strlen(err)
+        funcerr err
+    endif
+    return M
+end function
+
+nulldata 120
+set seed 33342
+series x1 = normal()
+series x2 = normal()
+series x3 = normal()
+series z = normal()
+series y = (z > -0.5) + (z > 0.5)
+series sep = (y == 2)
+list X = x1 x2 x3
+list Xsep = X sep
+bundle opts = _(model_type="logit", alpha=1, Nrep=100, do_plot=0, verbosity=0)
+
+# The upper outcome is perfectly separated by sep, yet the design
+# has full column rank. The parser must not fit this complete model.
+bundle M = parsed(y, Xsep, opts, "")
+assert(M.ordered == 1 && M.cuts == 2 && M.with_const == 0)
+BACE_setup(&M, NA)
+assert(M.k == 4 && M.cuts == 2 && nelem(M.cuts_names) == 2)
+printf "PASS separated full candidate specification: parsing and setup\n"
+
+# Distinguish exact design dependence from likelihood separation.
+series duplicate = 2*x1
+list Xcol = X duplicate
+M = parsed(y, Xcol, opts, "rank deficient")
+printf "PASS rank deficiency diagnostic\n"
+
+# Positive and negative fractional parts can cancel in the old check.
+series yf = (y == 0) * -0.5 + (y == 1) * 0.5 + (y == 2)
+M = parsed(yf, X, opts, "not discrete")
+printf "PASS fractional response diagnostic\n"
+
+series yn = y - 1
+M = parsed(yn, X, _(model_type="poisson"), "count data")
+# This check also includes a count > 1, so it tests the negative minimum.
+yn = y - 1 + (y == 2)
+M = parsed(yn, X, _(model_type="poisson"), "count data")
+printf "PASS negative count diagnostic\n"
+
+# Cleaning the candidate list precedes dimension/prior-size validation.
+list Xdirty = y const x1 x2
+M = parsed(y, Xdirty, opts, "")
+assert(nelem(M.X_list) == 2 && M.avg_model_size == 1)
+Xdirty = const y x1
+M = parsed(y, Xdirty, opts, "at least 2")
+printf "PASS candidate dimension after cleaning\n"
+
+# Non-0/1 two-valued outcomes are ordered in gretl.
+series y2 = 1 + 2*(y == 2)
+M = parsed(y2, X, opts, "")
+assert(M.ordered == 1 && M.cuts == 1)
+series y01 = (y == 2)
+M = parsed(y01, X, opts, "")
+assert(M.ordered == 0 && M.multinomial == 0)
+M = parsed(y, X, _(model_type="mlogit", alpha=1), "")
+assert(M.multinomial == 1 && nelem(M.yvals) == 3)
+printf "PASS binary, ordered and multinomial response recognition\n"
+
+# A custom model prior does not use avg_model_size.
+M = parsed(y, X, _(model_type="logit", model_prior="custom", avg_model_size=100), "")
+M = parsed(y, X, _(model_type="logit", model_prior="binomial", avg_model_size=100), "Average model size")
+printf "PASS prior-size validation\n"
+
+# The custom prior matrix must contain variable names; the void setup
+# function should report a function error, not try to return a string.
+matrix psi = {0.4; 0.5; 0.6}
+M = parsed(y, X, _(model_type="logit", model_prior="custom", psi=psi), "")
+catch BACE_setup(&M, NA)
+assert($error != 0)
+printf "PASS unnamed custom prior error\n"
+
+printf "All parsing regression checks passed.\n"

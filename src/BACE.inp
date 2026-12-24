@@ -43,7 +43,14 @@ function bundle BACE (list Y "Dependent variable(s)",
             series Y$i = Y[i]
         endloop
     else
-        err = "Too many Y variables (should be either 1 or 2)"
+        err = "The number of dependent variables must be either 1 or 2"
+        if $sysinfo["gui_mode"]
+            MODEL["err"] = err
+            printf "\nBACE error: %s\n", err
+            return MODEL
+        else
+            funcerr "@err !!!"
+        endif
     endif
 
     if !exists(Options)
@@ -80,7 +87,9 @@ function bundle BACE (list Y "Dependent variable(s)",
     endif
 
     # Basic parsing and checking
-    err = BACE_parse(&MODEL, Y1, varnames(Y), X_list, nY, Y2)
+    err = BACE_parse(&MODEL, Y1, varnames(Y), X_list, nY, Y2, \
+                     inbundle(Options, "avg_model_size") != 0, \
+                     inbundle(Options, "Nrank") != 0)
     if strlen(err) != 0
         if $sysinfo["gui_mode"]
             MODEL["err"] = err
