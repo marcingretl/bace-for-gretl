@@ -84,6 +84,8 @@ function bundle BACE (list Y "Dependent variable(s)",
     if strlen(err) != 0
         if $sysinfo["gui_mode"]
             MODEL["err"] = err
+            printf "\nBACE error: %s\n", err
+            return MODEL
         else
             funcerr "@err !!!"
         endif
