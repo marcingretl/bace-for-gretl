@@ -16,53 +16,6 @@
    along with this program. If not, see <http://www.gnu.org/licenses/>.
    */
 
-function matrix BACE_coordinate_separation (const matrix y, const matrix X)
-    # Sufficient (not necessary) separation certificates for binary and
-    # ordered logit/probit. A slope direction may move observations at the
-    # lowest outcome down, at the highest outcome up, and must leave every
-    # interior outcome unchanged. At least one inequality must be strict.
-    # Column 1: raw direction x (no intercept needed).
-    # Column 2: direction x-s with an intercept or a common cut-point shift.
-    # The sign of a nonzero flag gives the slope direction.
-    matrix out = zeros(cols(X), 2)
-    scalar lo = min(y)
-    scalar hi = max(y)
-    matrix low = selifr(X, y .= lo)
-    matrix high = selifr(X, y .= hi)
-    scalar nmid = sum((y .> lo) .* (y .< hi))
-    matrix mid
-    if nmid
-        mid = selifr(X, (y .> lo) .* (y .< hi))
-    endif
-    loop j=1..cols(X)
-        # A constant column is never a certificate on its own.
-        if min(X[,j]) == max(X[,j])
-            continue
-        endif
-        loop d=1..2
-            scalar sgn = 3-2*d
-            scalar u = max(sgn*low[,j])
-            scalar v = min(sgn*high[,j])
-            if nmid
-                scalar midlo = min(sgn*mid[,j])
-                scalar midhi = max(sgn*mid[,j])
-            endif
-            if u <= 0 && v >= 0
-                if !nmid || (midlo == 0 && midhi == 0)
-                    out[j,1] = sgn
-                endif
-            endif
-            if u <= v
-                if !nmid || (midlo == midhi && u <= midlo && midlo <= v)
-                    out[j,2] = sgn
-                endif
-            endif
-        endloop
-    endloop
-    cnameset(out, defarray("raw_direction", "shifted_direction"))
-    return out
-end function
-
 function void BACE_setup (bundle *M, int Norig)
     /*
        This function creates BUNDLE holding all BACE information
