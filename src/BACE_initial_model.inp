@@ -150,6 +150,7 @@ function string BACE_initial_model (bundle *M, const bool get_predictions[1])
     bundle failed_masks
     string M.initial_model_method = ""
     string M.initial_last_error = ""
+    string M.initial_fit_error = ""
     string err = ""
     scalar random_start = M.alpha == 1
     scalar allow_empty = M.with_const == 1 || M.ordered
@@ -191,13 +192,15 @@ function string BACE_initial_model (bundle *M, const bool get_predictions[1])
             M.initial_fit_attempts++
             scalar fit_ok = BACE_estimate(&M, get_predictions, 0, 1)
             if fit_ok
+                M.initial_fit_error = ""
                 M.StartModel = selifc(M.var_numbers2[1,], M.mod_struct_new)
                 M.initial_model_size = M.k_new
                 M.initial_model_mask = M.mod_struct_new
                 cnameset(M.initial_model_mask, M.all_names_sp_m[(1+(M.with_const == 1)):end])
                 return ""
             endif
-            M.initial_last_error = M.initial_fit_error
+            M.initial_fit_error = M.fit_error
+            M.initial_last_error = M.fit_error
             failed_masks[model_id] = 1
         else
             M.initial_last_error = "empty specification is inadmissible"

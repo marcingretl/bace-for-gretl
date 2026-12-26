@@ -104,8 +104,9 @@ approach, and we briefly present them further in this paper
 			+\frac{k_r}{2}\ln(2\pi)+\frac12\ln|V_r|.
 			\label{eq: ibic_vcv}
 		\end{equation}
-		This is evaluated directly using \lstinline!ldet(vcv)!,
-		without inverting the covariance matrix. The expected or
+		This is evaluated by the Cholesky factorization $V_r=L_r L_r'$,
+        using $\tfrac12\ln|V_r|=\sum_j\ln (L_{r,jj})$.
+        This both checks positive definiteness and avoids inverting the covariance matrix. The expected or
 		observed information approximation depends on the covariance
 		estimator used. For OLS the coefficient block is used, as in
 		the previous implementation; this is not a full integration
@@ -423,3 +424,34 @@ sampling algorithm, which was originally developed by
 widely used MCMC algorithms in many statistical packages for
 model averaging, for example:
 \cite{LamnisosGriffinSteel2013,JSSv068i04,rafteryhoetingvolinskypainteryeung_bma,JSSv104i02}.
+
+
+\paragraph{Transition probabilities and rejected specifications.}
+Let $\gamma\in\{0,1\}^{K}$ denote a model mask and $w(\gamma)$
+its unnormalized posterior mass, as approximated by the selected
+information criterion and model prior. At every iteration draw
+$j$ uniformly from $\{0,1,\ldots,K\}$. If $j=0$, retain $\gamma$;
+otherwise form $\gamma'$ by flipping bit $j$. For any two distinct,
+admissible one-bit neighbours,
+\[
+  q(\gamma'\mid\gamma)=q(\gamma\mid\gamma')=\frac{1}{K+1},
+  \qquad
+  a(\gamma,\gamma')=\min\!\left\{1,\frac{w(\gamma')}{w(\gamma)}\right\}.
+\]
+In particular, $w(\gamma)q(\gamma'\mid\gamma)a(\gamma,\gamma')
+=\min\{w(\gamma),w(\gamma')\}/(K+1)$, establishing detailed balance
+on the admissible support. An inadmissible empty specification is rejected
+without redrawing; the current state is counted, just as after any
+Metropolis--Hastings rejection. Redrawing until an admissible neighbour
+is obtained would generally change the proposal probabilities in a
+state-dependent way. Every completed iteration contributes exactly
+one state, including all self-transitions.
+
+If an estimator or the information-criterion calculation fails, this
+does not by itself establish zero posterior mass. The default is therefore
+to stop without reporting posterior averages. Explicit exclusion policies
+are described in Section~\ref{sec:fit_error_policy}. They define a
+restricted computational support rather than repairing the likelihood
+or the evidence approximation. Even on that support, convergence to its
+global stationary distribution requires irreducibility; an exclusion may
+disconnect the one-bit neighbourhood graph.

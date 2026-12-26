@@ -42,7 +42,10 @@ function void compare_bundle (const bundle A, const bundle B)
     strings skeys = defarray("post_n_models", "post_n_models_accepted", \
       "Nrank", "Nrep", "Nburn", "n_drop_draws", "mod_size_av", \
       "mod_size_sd", "avg_model_size", "mod_size_sd_prior", \
-      "prob_corr_all", "prob_corr_rank", "correctly_predicted")
+      "prob_corr_all", "prob_corr_rank", "correctly_predicted", \
+      "mc3_iterations", "mc3_retained_draws", "mc3_self_proposals", \
+      "mc3_accepted_moves", "mc3_mh_rejections", "mc3_failed_proposals", \
+      "mc3_postburn_failed", "mc3_distinct_failed", "mc3_certified_failed")
     strings akeys = defarray("mod_rank", "mod_rank_estimates", \
       "mod_rank_bic", "mod_rank_cuts_estimates")
     loop j=1..nelem(mkeys)
@@ -162,6 +165,7 @@ test_case("mlogit", y_ordered, X, _(model_type="mlogit"), only_case)
 # estimator-specific forecasting implementation rather than new formulas.
 test_case("linear_no_const", y_linear, X, _(model_type="linear", with_const=0), only_case)
 test_case("linear_optional_const", y_linear, X, _(model_type="linear", with_const=2), only_case)
+test_case("mlogit_optional_const", y_ordered, X, _(model_type="mlogit", with_const=2), only_case)
 test_case("linear_forecast", y_linear, X, _(model_type="linear", Npredict=20), only_case)
 test_case("logit_binary_forecast", y_binary, X, _(model_type="logit", Npredict=20), only_case)
 test_case("probit_binary_forecast", y_binary, X, _(model_type="probit", Npredict=20), only_case)

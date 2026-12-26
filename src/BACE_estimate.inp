@@ -15,6 +15,18 @@
    You should have received a copy of the GNU General Public License
    along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
+function scalar BACE_fit_failure (bundle *M, const string kind,
+                                  const string msg, const scalar code[0])
+    # No failed fit can furnish coefficients, variances, or a model weight.
+    M.fit_error_kind = kind
+    M.fit_error = msg
+    M.fit_error_code = code
+    M.bhat_tmp = {}
+    M.bvar_tmp = {}
+    M.lprob_new = NA
+    return 0
+end function
+
 function scalar BACE_estimate (bundle *M, const bool get_predictions[1],
                                const bool replay[0], const bool initial[0])
     /*
@@ -25,6 +37,7 @@ function scalar BACE_estimate (bundle *M, const bool get_predictions[1],
     list Y_lags
     string ESTIMATOR_OPTS
     scalar ols_to_mle_correct = 1
+    scalar reorder_const = 0
 
     # We set up estimator command
     string ESTIMATOR = M.estimator
@@ -59,12 +72,29 @@ function scalar BACE_estimate (bundle *M, const bool get_predictions[1],
         X = const X
     endif
 
-    # We estimate current model. During initialization, a failed candidate
-    # is reported to the caller so it can draw another starting mask.
-    if initial
-        M.initial_fit_error = ""
-        M.bhat_tmp = {}
-        M.bvar_tmp = {}
+    # A fit has one of two outcomes: success (1) or diagnosed failure (0).
+    # The caller decides how a failed candidate affects the simulation.
+    M.fit_error_kind = ""
+    M.fit_error = ""
+    M.fit_error_code = 0
+
+    # A coordinate-wise certificate proves absence of a finite maximizer,
+    # even if an optimizer would return a finite approximation.
+    if nelem(M.separation_flags)
+        scalar allow_shift = M.with_const == 1 || M.ordered
+        if M.with_const == 2
+            allow_shift = M.mod_struct_new[M.k]
+        endif
+        matrix separated = abs(M.separation_flags[,1])
+        if allow_shift
+            separated += abs(M.separation_flags[,2])
+        endif
+        matrix hits = selifc(seq(1,M.k), M.mod_struct_new .* (separated' .> 0))
+        if nelem(hits)
+            string msg = sprintf("certified coordinate separation: %s", \
+                M.all_names_sp_m[hits[1]+(M.with_const == 1)])
+            return BACE_fit_failure(&M, "separation", msg)
+        endif
     endif
 
     if nelem(X) > 0 || M.limited_y && M.ordered
@@ -83,36 +113,58 @@ function scalar BACE_estimate (bundle *M, const bool get_predictions[1],
         scalar err = $error
         if err
             string msg = sprintf("%s estimation: %s", ESTIMATOR, errmsg(err))
-            if initial
-                M.initial_fit_error = msg
-                return 0
-            else
-                funcerr msg
-            endif
+            return BACE_fit_failure(&M, "estimator", msg, err)
         endif
 
         # Never label a fitted submodel with the mask of a different model.
-        if initial && nelem(X) > 0
+        # Check the ordered slope count first: if all requested slopes have
+        # been dropped, the cut-point-only model has no $xlist accessor.
+        if M.limited_y && M.ordered && ($model.nx - nelem(X))
+            return BACE_fit_failure(&M, "regressors", "ordered estimator dropped requested regressors")
+        endif
+        if nelem(X) > 0
             matrix requested = X
-            matrix fitted = $xlist
-            if nelem(fitted) != nelem(requested)
-                M.initial_fit_error = "estimator changed the requested regressor list"
-                return 0
+            matrix fitted
+            catch fitted = $xlist
+            err = $error
+            if err
+                return BACE_fit_failure(&M, "regressors", sprintf("cannot obtain fitted regressor list: %s", errmsg(err)), err)
             endif
-            loop j=1..nelem(requested)
-                if sum(fitted .= requested[j]) != 1
-                    M.initial_fit_error = "estimator changed the requested regressor list"
-                    return 0
-                endif
-            endloop
+            if nelem(fitted) != nelem(requested)
+                return BACE_fit_failure(&M, "regressors", "estimator changed the requested regressor list")
+            endif
+            # The estimator may put the optional constant first. The cache
+            # uses the candidate order, where the optional constant is last.
+            if M.with_const == 2 && nelem(fitted) > 1 && fitted[1] == 0 && requested[end] == 0
+                fitted = vec(fitted)
+                fitted = fitted[2:] | {0}
+                reorder_const = 1
+            endif
+            if sum(vec(fitted) .!= vec(requested)) != 0
+                return BACE_fit_failure(&M, "regressors", "estimator changed the requested regressor order")
+            endif
         endif
 
-        if M.with_const == 2 && $ncoeff > 1 && $model.parnames[1] == "const"
-            M.bhat_tmp = $coeff[2:] | $coeff[1]
-            M.bvar_tmp = ($stderr[2:] | $stderr[1]).^2
+        matrix raw_beta, raw_se
+        catch raw_beta = $coeff
+        err = $error
+        if err
+            return BACE_fit_failure(&M, "moments", sprintf("coefficient estimates: %s", errmsg(err)), err)
+        endif
+        catch raw_se = $stderr
+        err = $error
+        if err
+            return BACE_fit_failure(&M, "moments", sprintf("coefficient standard errors: %s", errmsg(err)), err)
+        endif
+        if reorder_const
+            scalar neq = M.multinomial ? nelem(M.yvals)-1 : 1
+            matrix beta = mshape(raw_beta, nelem(X), neq)
+            matrix variance = mshape(raw_se.^2, nelem(X), neq)
+            M.bhat_tmp = vec(beta[2:,] | beta[1,])
+            M.bvar_tmp = vec(variance[2:,] | variance[1,])
         else
-            M.bhat_tmp = $coeff
-            M.bvar_tmp = $stderr.^2
+            M.bhat_tmp = raw_beta
+            M.bvar_tmp = raw_se.^2
         endif
 
         # OLS to MLE correction
@@ -121,26 +173,65 @@ function scalar BACE_estimate (bundle *M, const bool get_predictions[1],
             M.bvar_tmp *= ols_to_mle_correct
         endif
 
-        # for M.ordered, we need check if some variables were not dropped somehow (8.10.2026)
-        if M.limited_y && M.ordered && ($model.nx - nelem(X))
-            M.lprob_new = -10^100
-            if initial
-                M.initial_fit_error = "ordered estimator dropped requested regressors"
-            endif
-            if M.verbosity == 2
-                printf "\nspecification dropped: "
-                eval X
-            endif
-            return 0
+        if sum(ok(M.bhat_tmp-M.bhat_tmp)) != nelem(M.bhat_tmp) || sum(ok(M.bvar_tmp-M.bvar_tmp)) != nelem(M.bvar_tmp)
+            return BACE_fit_failure(&M, "moments", "non-finite coefficient estimates or variances")
         endif
 
-        if initial
-            if sum(ok(M.bhat_tmp-M.bhat_tmp)) != nelem(M.bhat_tmp) || sum(ok(M.bvar_tmp-M.bvar_tmp)) != nelem(M.bvar_tmp)
-                M.initial_fit_error = "non-finite coefficient estimates or variances"
-                return 0
+        if !replay
+            # We calculate log of marginal density
+            if M.bic_type_name == "BIC"
+                catch M.lprob_new = -.5*$bic
+            elif M.bic_type_name == "HBIC"
+                catch M.lprob_new = $lnl - .5*$ncoeff*M.bic_correction
+            elif M.bic_type_name == "IBIC" || M.bic_type_name == "IBIC_LEGACY"
+                catch vcv = $vcv
+                err = $error
+                if err
+                    return BACE_fit_failure(&M, "weight", sprintf("covariance matrix: %s", errmsg(err)), err)
+                endif
+                if ESTIMATOR == "ols"
+                    vcv *= ols_to_mle_correct
+                endif
+                if M.bic_type_name == "IBIC"
+                    # Eq. (20) of Bollen et al. (2012): average information I/N.
+                    # The normal approximation requires positive definite VCV.
+                    # One Cholesky factorization both checks this condition and
+                    # evaluates 0.5*log(det(VCV)), without forming the inverse.
+                    matrix L
+                    catch L = cholesky(vcv)
+                    err = $error
+                    if err
+                        return BACE_fit_failure(&M, "weight", sprintf("IBIC covariance factorization: %s", errmsg(err)), err)
+                    endif
+                    catch M.lprob_new = $lnl + .5*$ncoeff*log(2*$pi) + sum(log(diag(L)))
+                else
+                    # Preserve the original calculation for reproducibility.
+                    catch M.lprob_new = $lnl - .5*$ncoeff*M.bic_correction - 0.5*log(det(invpd(vcv)))
+                endif
+            elif M.bic_type_name == "EBIC"
+                catch M.lprob_new = -.5*$bic - M.model_prior_bic_log[M.k_new+1]
+            endif
+            err = $error
+            if err
+                return BACE_fit_failure(&M, "weight", sprintf("information criterion: %s", errmsg(err)), err)
+            endif
+
+            # We calculate log of model probability
+            if M.prior_name == "custom"
+                # mod_struct_new is a temporary regressor-selection mask with
+                # lag positions zeroed when lags have been constructed separately.
+                # The prior belongs to the actual MC3 mask, including its lags.
+                M.lprob_new = M.lprob_new + sum(M.mod_struct_new ? log(M.psi) : log(1-M.psi))
+            else
+                M.lprob_new = M.lprob_new + M.model_prior_log[M.k_new+1]
+            endif
+            if missing(M.lprob_new-M.lprob_new)
+                return BACE_fit_failure(&M, "weight", "non-finite log model weight")
             endif
         endif
 
+        # Prediction failures are not grounds for excluding a model from
+        # the posterior. They remain fatal in both execution modes.
         if get_predictions && M.Npredict
             if M.limited_y && M.ordered && !nelem(X)
                 # With cut points only, the category probabilities are
@@ -172,58 +263,7 @@ function scalar BACE_estimate (bundle *M, const bool get_predictions[1],
             endif
         endif
 
-        # During replay the original log weights remain authoritative.
-        if replay
-            return 1
-        endif
-
-        # We calculate log of marginal density
-        if M.bic_type_name == "BIC"
-            M.lprob_new = -.5*$bic
-        elif M.bic_type_name == "HBIC"
-            M.lprob_new = $lnl - .5*$ncoeff*M.bic_correction
-        elif M.bic_type_name == "IBIC" || M.bic_type_name == "IBIC_LEGACY"
-            if ESTIMATOR == "ols"
-                vcv = $vcv*ols_to_mle_correct
-            else
-                vcv = $vcv
-            endif
-            if M.bic_type_name == "IBIC"
-                # Eq. (20) of Bollen et al. (2012): average information I/N.
-                # Using the full-sample VCV eliminates the explicit log(N) term.
-                catch M.lprob_new = $lnl + .5*$ncoeff*log(2*$pi) + .5*ldet(vcv)	# ldet(invpd(vcv)) = -ldet(vcv) !!!
-            else
-                # Preserve the original calculation for reproducibility.
-                catch M.lprob_new = $lnl - .5*$ncoeff*M.bic_correction - 0.5*log(det(invpd(vcv)))
-            endif
-            err = $error
-            if err
-                string msg = sprintf("information criterion: %s", errmsg(err))
-                if initial
-                    M.initial_fit_error = msg
-                    return 0
-                else
-                    funcerr msg
-                endif
-            endif
-        elif M.bic_type_name == "EBIC"
-            M.lprob_new = -.5*$bic - M.model_prior_bic_log[M.k_new+1]
-        endif
-
-        # We calculate log of model probability
-        if M.prior_name == "custom"
-            # mod_struct_new is a temporary regressor-selection mask with
-            # lag positions zeroed when lags have been constructed separately.
-            # The prior belongs to the actual MC3 mask, including its lags.
-            M.lprob_new = M.lprob_new + sum(M.mod_struct_new ? log(M.psi) : log(1-M.psi))
-        else
-            M.lprob_new = M.lprob_new + M.model_prior_log[M.k_new+1]
-        endif
         if initial
-            if missing(M.lprob_new-M.lprob_new)
-                M.initial_fit_error = "non-finite log model weight"
-                return 0
-            endif
             # Keep raw estimator output in its original coefficient order
             # for the printed starting model, including the cut points.
             M.StartModel_b = $model
@@ -255,13 +295,7 @@ function scalar BACE_estimate (bundle *M, const bool get_predictions[1],
             endif
         endif
     else
-        M.bhat_tmp = {}
-        M.bvar_tmp = {}
-        M.lprob_new = -10^20
-        if initial
-            M.initial_fit_error = "empty specification is inadmissible"
-        endif
-        return 0
+        return BACE_fit_failure(&M, "empty", "empty specification is inadmissible")
     endif
 
     return 1

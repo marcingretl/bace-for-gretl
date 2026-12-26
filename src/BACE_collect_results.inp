@@ -109,11 +109,9 @@ function void BACE_collect_results (bundle *M, bundle *known_models,
         Yhat = zeros($nobs)
     endif
 
-    # We set the number of visited models
+    # Only successfully fitted specifications belong to the normal cache.
+    # This includes valid proposals not subsequently accepted by MC3.
     M.post_n_models = nelem(known_models)
-    if M.with_const == 0 && !(M.limited_y && M.ordered)
-        M.post_n_models = xmin(M.post_n_models, 2^M.k-1)
-    endif
     known_models = defbundle()
 
     # Keep the original model IDs: slicing arrays of matrices creates copies.
@@ -221,7 +219,7 @@ function void BACE_collect_results (bundle *M, bundle *known_models,
             Replay.bvar_tmp = {}
             fit_ok = BACE_estimate(&Replay, 1, 1)
             if !fit_ok || !nelem(Replay.Yhat)
-                funcerr "BACE: could not reproduce fitted values in lean mode"
+                funcerr sprintf("BACE: could not reproduce fitted values in lean mode: %s", Replay.fit_error)
             endif
             # Compare the complete estimates, including ordered cut points.
             # Fail rather than mix predictions from a materially different fit
@@ -461,7 +459,7 @@ function void BACE_collect_results (bundle *M, bundle *known_models,
         Replay.k_new = last_fitted_model == M.Nrep+1 ? initial_k : sum(Replay.mod_struct_new)
         fit_ok = BACE_estimate(&Replay, 1, 1)
         if !fit_ok
-            funcerr "BACE: could not reproduce the last forecast in lean mode"
+            funcerr sprintf("BACE: could not reproduce the last forecast in lean mode: %s", Replay.fit_error)
         endif
         M.Yhat_predict = Replay.Yhat_predict
         M.Yhat_predict_var = Replay.Yhat_predict_var

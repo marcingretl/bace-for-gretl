@@ -105,10 +105,25 @@ function void BACE_Print (bundle *MODEL)
     if M.limited_y && !M.ordered
         printf "Threshold for binary dependent variable: %f\n", M.binary_threshold
     endif
-    printf "Total number of iterations: %d\n", M.Nrep + M.n_drop_draws
-    if M.with_const != 1 && M.n_drop_draws
-        printf "   Number of rejected draws: %d\n", M.n_drop_draws
-        printf "   Effective number of iterations: %d\n", M.Nrep
+    if inbundle(M, "mc3_iterations")
+        printf "Total number of iterations: %d\n", M.Nrep
+        printf "   Lazy self-proposals: %d\n", M.mc3_self_proposals
+        printf "   Inadmissible empty proposals: %d\n", M.n_drop_draws
+        printf "   Accepted moves: %d\n", M.mc3_accepted_moves
+        printf "   Metropolis-Hastings rejections: %d\n", M.mc3_mh_rejections
+        printf "   Failed-fit proposals: %d (%d after burn-in)\n", M.mc3_failed_proposals, M.mc3_postburn_failed
+        printf "   Fit error policy: %s; distinct failed specifications: %d\n", M.fit_error_policy, M.mc3_distinct_failed
+        if M.mc3_distinct_failed
+            printf "   WARNING: posterior restricted by failed specifications (see mc3_fit_failures).\n"
+        endif
+        printf "   Retained states: %d\n", M.mc3_retained_draws
+    else
+        # Legacy bundles counted inadmissible empty draws outside Nrep.
+        printf "Total number of iterations: %d\n", M.Nrep + M.n_drop_draws
+        if M.n_drop_draws
+            printf "   Number of rejected draws: %d\n", M.n_drop_draws
+            printf "   Effective number of iterations: %d\n", M.Nrep
+        endif
     endif
     printf "Number of burn-in draws: %d\n", M.Nburn
     if M.model_space < 2^31
@@ -116,8 +131,13 @@ function void BACE_Print (bundle *MODEL)
     else
         printf "Total number of possible models: %g\n", M.model_space
     endif
-    printf "Number of models visited: %d\n", M.post_n_models
-    printf "Number of models accepted: %d\n", M.post_n_models_accepted
+    if inbundle(M, "mc3_iterations")
+        printf "Number of distinct successfully fitted models: %d\n", M.post_n_models
+        printf "Number of distinct states after burn-in: %d\n", M.post_n_models_accepted
+    else
+        printf "Number of models visited: %d\n", M.post_n_models
+        printf "Number of models accepted: %d\n", M.post_n_models_accepted
+    endif
     if exists(M.Norig) == 1
         printf "Original number of observations (with missing): %d\n", M.Norig
     endif

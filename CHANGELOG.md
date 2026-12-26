@@ -32,6 +32,16 @@ For versions 1.0–3.21, see [ChangeLog.txt](ChangeLog.txt).
   moments. For ordered cut-point-only models, obtain forecast probabilities
   directly from their constant fitted probabilities.
 
+- Count every MC³ proposal as an iteration, including inadmissible
+  empty proposals. Preserve the current state on rejection, maintaining
+  symmetric one-bit proposal probabilities and valid frequency accounting.
+- Keep failed specifications separate from the valid-model cache, require
+  consistent regressor order and finite estimates and weights for all fits,
+  and align optional-constant coefficients within each multinomial equation.
+- Evaluate the corrected IBIC log determinant via Cholesky factorization,
+  checking positive definiteness without inverting the covariance matrix.
+- Require a positive replication count and at least one retained iteration.
+
 ### Changed
 
 - Report exact rank deficiencies explicitly rather than silently dropping
@@ -50,6 +60,16 @@ For versions 1.0–3.21, see [ChangeLog.txt](ChangeLog.txt).
 - Record the initial method, named inclusion mask, model size, candidate
   and fit counts, and most recent initialization failure in the bundle.
 
+- Introduce the script option `fit_error_policy`: default `abort`;
+  `exclude_separation` explicitly excludes certified coordinate
+  separations in binary and ordered logit/probit; `exclude` also
+  excludes other diagnosed fit and scoring failures. Warn when the
+  computational support is restricted. No policy treats prediction
+  failures as posterior exclusions.
+- Return transition counts, distinct failed masks with messages and
+  error codes, and post-burn-in failure counts. Distinguish successfully
+  fitted specifications from distinct retained states in printed results.
+
 ### Tests
 
 - Add parsing and setup regression tests, including a full-rank candidate
@@ -58,3 +78,7 @@ For versions 1.0–3.21, see [ChangeLog.txt](ChangeLog.txt).
   large masks, all supported estimator/link configurations, bounded
   retry, initial-model printing, dynamic log weights and fast/lean
   forecast agreement.
+- Verify the corrected MC³ transition kernel against exact enumeration
+  of small nonempty and explicitly restricted model spaces; check
+  rejected-state accounting, failure policies, coordinate certificates,
+  and identical fast/lean frequencies and transition counts.

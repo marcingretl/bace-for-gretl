@@ -1,0 +1,244 @@
+# Run from trunk/tests:
+#   OMP_NUM_THREADS=1 gretlcli -b mc3_regression.inp
+# Exact small-space reference probabilities and rejected-state accounting.
+set verbose off
+include ../library_BACE.inp
+
+function void check_counts (const bundle M)
+    assert(M.mc3_completed == 1)
+    assert(M.mc3_iterations == M.Nrep)
+    assert(M.mc3_retained_draws == M.Nrep-M.Nburn)
+    assert(M.mc3_iterations == M.mc3_self_proposals + M.n_drop_draws + M.mc3_accepted_moves + M.mc3_mh_rejections + M.mc3_failed_proposals)
+    assert(abs(sum(M.mod_sizes[,2])-1) < 1e-10)
+    assert(M.models_probs_cum[end] == M.Nrep-M.Nburn)
+    assert(M.mc3_distinct_failed == nelem(M.mc3_fit_failures))
+    scalar nfailed = 0
+    scalar npost = 0
+    strings keys = getkeys(M.mc3_fit_failures)
+    loop j=1..nelem(keys)
+        bundle failure = M.mc3_fit_failures[keys[j]]
+        assert(failure.proposals >= 1)
+        assert(failure.postburn_proposals <= failure.proposals)
+        nfailed += failure.proposals
+        npost += failure.postburn_proposals
+    endloop
+    assert(nfailed == M.mc3_failed_proposals)
+    assert(npost == M.mc3_postburn_failed)
+end function
+
+function matrix rank_probs (const bundle M)
+    matrix probs = zeros(2^M.k)
+    loop j=1..M.Nrank
+        matrix mask = M.mod_rank[j]
+        scalar id = 1 + sum(mask .* (2 .^ seq(0,M.k-1)))
+        probs[id] = M.Numerical_Likelihood[j]
+    endloop
+    return probs
+end function
+
+function bundle prepare_mc3 (series y, list X, bundle opts)
+    bundle M
+    string err = BACE_bcheck(opts, &M, nelem(X))
+    assert(!strlen(err))
+    list Y = y
+    err = BACE_parse(&M, y, varnames(Y), X, 1, null, 0, 1)
+    assert(!strlen(err))
+    BACE_setup(&M, NA)
+    return M
+end function
+
+function void compare_mc3 (const bundle A, const bundle B)
+    assert(max(abs(rank_probs(A)-rank_probs(B))) == 0)
+    assert(A.mc3_accepted_moves == B.mc3_accepted_moves)
+    assert(A.mc3_mh_rejections == B.mc3_mh_rejections)
+    assert(A.mc3_self_proposals == B.mc3_self_proposals)
+    assert(A.n_drop_draws == B.n_drop_draws)
+    assert(A.mc3_failed_proposals == B.mc3_failed_proposals)
+    assert(A.mc3_postburn_failed == B.mc3_postburn_failed)
+    assert(A.mc3_distinct_failed == B.mc3_distinct_failed)
+    assert(A.mc3_certified_failed == B.mc3_certified_failed)
+    assert(max(abs(A.Post_Results-B.Post_Results)) < 1e-8)
+end function
+
+nulldata 120
+set seed 982143
+series x1 = normal()
+series x2 = normal()
+series z = normal()
+# Orthogonal residual: BIC penalties are offset by the prior odds, so
+# the three nonempty models have equal posterior weight.
+ols z x1 x2 --quiet
+series y = $uhat
+scalar p = sqrt($nobs)/(1+sqrt($nobs))
+list X = x1 x2
+bundle opts = _(model_type="linear", model_prior="custom", psi=p, \
+    bic_type="bic", alpha=1, with_const=0, Nrep=150000, burn=10, Nrank=3, \
+    mode="lean", verbosity=0, show_progress=0, do_plot=0)
+
+# Independently enumerate the three BIC weights with the same prior.
+matrix target = zeros(4)
+loop i=1..3
+    matrix mask = {i%2, floor(i/2)}
+    matrix xnums = X
+    list Z = selifc(xnums, mask)
+    ols y Z --quiet
+    target[i+1] = -.5*$bic + sum(mask ? log(p) : log(1-p))
+endloop
+target[2:] = exp(target[2:]-max(target[2:]))
+target /= sum(target)
+assert(max(abs(target[2:]-1/3)) < 1e-8)
+set seed 12239
+bundle A = BACE(y, X, opts)
+check_counts(A)
+assert(A.n_drop_draws > 0 && A.mc3_distinct_failed == 0)
+scalar discrepancy = max(abs(rank_probs(A)-target))
+assert(discrepancy < 0.015)
+printf "PASS no-constant MC3: exact vs sampled posterior max error %.5f; empty rejections %d\n", discrepancy, A.n_drop_draws
+opts.mode = "fast"
+set seed 12239
+bundle B = BACE(y, X, opts)
+check_counts(B)
+compare_mc3(A,B)
+printf "PASS no-constant fast/lean identical transition counts and frequencies\n"
+
+# Binary and ordered coordinate certificates, including a shift of the
+# intercept/cut points and a predictor confined to an interior category.
+matrix yy = {0;0;1;1;2;2}
+matrix certX = {0,2,0;0,2,0;0,2,1;0,2,1;1,3,0;1,3,0}
+matrix flags = BACE_coordinate_separation(yy,certX)
+assert(flags[1,1] == 1 && flags[1,2] == 1)
+assert(flags[2,1] == 0 && flags[2,2] == 1)
+assert(sum(abs(flags[3,])) == 0)
+flags = BACE_coordinate_separation(yy,-certX)
+assert(flags[1,1] == -1 && flags[2,2] == -1)
+printf "PASS coordinate certificates: raw/shifted, both signs, interior-only is not certified\n"
+
+# Exact separation is checked even if a numerical estimator would return
+# a finite coefficient. For the restricted problem there are two valid
+# models, const and const+x1. Choose prior odds to balance their BIC weights.
+series yb = z > 0
+series sep = yb
+list X = x1 sep
+logit yb const --quiet
+scalar s0 = -.5*$bic
+logit yb const x1 --quiet
+scalar s1 = -.5*$bic
+scalar p = logistic(s0-s1)
+matrix psi = {p;0.5}
+rnameset(psi,X)
+opts = _(model_type="logit", model_prior="custom", psi=psi, \
+    bic_type="bic", alpha=0, with_const=1, Nrep=100000, burn=10, Nrank=4, \
+    mode="lean", verbosity=0, show_progress=0, do_plot=0)
+# Test the strict failure contract directly without trapping a user-defined
+# function error (which would itself generate a warning in gretl).
+bundle M = prepare_mc3(yb,X,opts)
+assert(M.fit_error_policy == "abort")
+set seed 123456789
+string err = BACE_main(&M)
+assert(strlen(err) > 0)
+assert(strstr(err,"certified coordinate separation") != "")
+assert(M.mc3_completed == 0 && M.mc3_failed_proposals == 1)
+assert(M.mc3_distinct_failed == 1 && M.mc3_certified_failed == 1)
+assert(nelem(M.Post_Results) == 0)
+printf "PASS strict policy: %s\n", err
+
+opts.fit_error_policy = "exclude_separation"
+set seed 123456789
+A = BACE(yb,X,opts)
+check_counts(A)
+assert(A.mc3_distinct_failed == 2 && A.mc3_certified_failed == 2)
+assert(A.mc3_failed_proposals > 2 && A.mc3_postburn_failed > 0)
+assert(A.post_n_models == 2 && A.post_n_models_accepted == 2)
+assert(A.Post_Results[end,1] == 0)
+target = {0.5;0.5;0;0}
+discrepancy = max(abs(rank_probs(A)-target))
+assert(discrepancy < 0.015)
+printf "PASS explicitly restricted posterior: max error %.5f; %d failed proposals, %d distinct failures\n", discrepancy, A.mc3_failed_proposals, A.mc3_distinct_failed
+
+opts.mode = "fast"
+opts.fit_error_policy = "exclude"
+set seed 123456789
+B = BACE(yb,X,opts)
+check_counts(B)
+compare_mc3(A,B)
+printf "PASS restricted posterior: fast/lean identical transition counts and frequencies\n"
+
+# The new failure diagnostics must survive XML serialization.
+# Serialize only the diagnostic payload, independently of other bundle items.
+string tmpfile = sprintf("%s/BACE_mc3_regression_%d.xml", $dotdir, randint(1,100000000))
+bundle diagnostic = _(mc3_fit_failures=A.mc3_fit_failures, \
+    mc3_failed_proposals=A.mc3_failed_proposals, mc3_postburn_failed=A.mc3_postburn_failed)
+scalar rc = bwrite(diagnostic,tmpfile)
+assert(rc == 0)
+bundle C = bread(tmpfile)
+assert(C.mc3_failed_proposals == A.mc3_failed_proposals && C.mc3_postburn_failed == A.mc3_postburn_failed)
+strings keys = getkeys(C.mc3_fit_failures)
+loop j=1..nelem(keys)
+    bundle failure = C.mc3_fit_failures[keys[j]]
+    assert(failure.kind == "separation" && failure.error_code == 0)
+    assert(nelem(cnameget(failure.mask)) == 2)
+endloop
+assert(remove(tmpfile) == 0)
+printf "PASS XML roundtrip of named failure masks and transition diagnostics\n"
+
+# The same mechanism must work for ordered responses (no estimated
+# intercept; the cut points permit a common shift).
+series yo = (z > -0.5) + (z > 0.5)
+series sepo = (yo == 2)
+list X = x1 sepo
+opts = _(model_type="logit", model_prior="custom", psi=0.5, \
+    bic_type="bic", alpha=0, Nrep=5000, Nrank=4, burn=10, \
+    fit_error_policy="exclude_separation", verbosity=0, show_progress=0, do_plot=0)
+set seed 123456789
+C = BACE(yo,X,opts)
+check_counts(C)
+assert(C.ordered && C.initial_model_size == 0 && C.mc3_certified_failed > 0)
+assert(C.Post_Results[end,1] == 0)
+printf "PASS ordered-logit separation with cut-point-only starting model\n"
+
+# Exercise a non-separation scoring failure deterministically, without
+# depending on optimizer behavior or on platform-specific error codes.
+# Deliberately corrupt a prior weight in an internal test bundle (not an
+# admissible user prior). Only the empty model can be initialized.
+list X = x1 x2
+opts = _(model_type="linear", model_prior="binomial", bic_type="bic", \
+    alpha=0, Nrep=1000, burn=10, Nrank=4, verbosity=0, show_progress=0, do_plot=0, \
+    fit_error_policy="exclude_separation")
+M = prepare_mc3(y,X,opts)
+M.model_prior_log[2] = NA
+M.mod_struct_new = {1,0}
+M.k_new = 1
+scalar fit_ok = BACE_estimate(&M,0)
+assert(!fit_ok)
+assert(M.fit_error_kind == "weight" && strlen(M.fit_error) > 0)
+assert(nelem(M.bhat_tmp) == 0 && nelem(M.bvar_tmp) == 0 && missing(M.lprob_new))
+set seed 123456789
+err = BACE_main(&M)
+assert(strlen(err) > 0 && strstr(err,"non-finite log model weight") != "")
+assert(M.mc3_completed == 0 && M.mc3_distinct_failed == 1 && M.mc3_certified_failed == 0)
+printf "PASS non-separation scoring failure stays fatal under exclude_separation\n"
+
+# Deliberate broad exclusion: the corrupted size-one scores prevent
+# moves away from the empty start. Verify that every failed proposal
+# stays in the chain, and the unreachable full model is not reported.
+opts.fit_error_policy = "exclude"
+M = prepare_mc3(y,X,opts)
+M.model_prior_log[2] = NA
+set seed 123456789
+err = BACE_main(&M)
+assert(!strlen(err))
+assert(M.mc3_completed && M.mc3_distinct_failed == 2 && M.mc3_certified_failed == 0)
+assert(M.mc3_accepted_moves == 0 && M.post_n_models == 1 && M.post_n_models_accepted == 1)
+assert(M.mc3_retained_draws == M.Nrep-M.Nburn)
+printf "PASS broad exclusion is explicit; disconnected support does not create fictitious visits\n"
+
+bundle bad
+err = BACE_bcheck(_(fit_error_policy="ignore"), &bad, 2)
+assert(strlen(err))
+err = BACE_bcheck(_(Nrep=0), &bad, 2)
+assert(strlen(err))
+err = BACE_bcheck(_(Nrep=1, burn=99), &bad, 2)
+assert(strlen(err))
+printf "PASS invalid fit policy and invalid replication counts\n"
+
+printf "All MC3 regression checks passed.\n"

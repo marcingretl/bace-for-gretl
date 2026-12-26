@@ -154,9 +154,21 @@ function string BACE_bcheck (bundle UserOpts,
         endif
     endif
 
+    # A numerical failure is not evidence that the posterior weight is zero.
+    if inbundle(UserOpts, "fit_error_policy")
+        if typeof(UserOpts["fit_error_policy"]) != 4
+            return "fit_error_policy must be a string (abort, exclude_separation or exclude)"
+        endif
+        UserOpts["fit_error_policy"] = tolower(UserOpts["fit_error_policy"])
+        if UserOpts["fit_error_policy"] != "abort" && UserOpts["fit_error_policy"] != "exclude_separation" && UserOpts["fit_error_policy"] != "exclude"
+            return "Unknown fit_error_policy: valid options are abort, exclude_separation and exclude"
+        endif
+    endif
+
     # template bundle with default values
     string Options["model_type"] = "linear"
     string Options["mode"] = "lean"
+    string Options["fit_error_policy"] = "abort"
     scalar Options["bic_type"] = 2
     scalar Options["model_prior"] = model_prior_tmp
     scalar Options["with_const"] = 1
@@ -228,10 +240,12 @@ function string BACE_bcheck (bundle UserOpts,
         err += "Number of out-of-sample forecasts (Npredict) takes the integer values"
     elif Options.Npredict >= round($nobs/2)
         printf("Number of out-of-sample forecasts is more than 50%s of sample length.\n", "%")
-    elif Options.Nrep < 0
-        err += "Total number of replications (Nrep) takes the integer values"
+    elif Options.Nrep < 1
+        err += "Total number of replications (Nrep) must be positive"
     elif Options.burn < 0 || Options.burn > 99
         err += "Percentage of burn-in draws (do_burn) takes the integer values in the range [0; 99]"
+    elif round(Options.burn/100*Options.Nrep) >= Options.Nrep
+        err += "At least one post-burn-in iteration is required"
     elif Options.verbosity < 0 || Options.verbosity > 2
         err += "Verbosity takes the integer values in the range [0; 2]"
     elif Options.data_trans < 0 || Options.data_trans > 2

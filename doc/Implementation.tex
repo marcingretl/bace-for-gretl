@@ -282,6 +282,66 @@ estimation may increase execution time, so the fast mode remains
 available when memory is ample. See Section~\ref{sec:execution_modes}
 for a practical comparison.
 
+\baceopts{string Options["fit_error_policy"] = "abort"}:
+\label{sec:fit_error_policy}
+controls how a failed candidate specification is treated during \MCcube.
+Initialization still uses the bounded search for an estimable starting model,
+as described above. Once the chain has started:
+\begin{itemize}
+    \item \lstinline!"abort"! (default): stop on any failed fit or
+    undefined information-criterion weight. The error reports the iteration,
+    mask, selected regressors, failure kind, and gretl error code when available.
+    No posterior averages are reported.
+    \item \lstinline!"exclude_separation"!: reject only specifications
+    with a certified coordinate separation (see below). Other failures remain
+    fatal. This explicitly restricts the support to models not excluded
+    by the certificate.
+    \item \lstinline!"exclude"!: reject every diagnosed fit or scoring
+    failure. This is a diagnostic option, not a justification for assigning
+    zero posterior probability to models whose estimation fails numerically.
+\end{itemize}
+Rejected candidates consume one iteration and retain the current state.
+Successfully fitted models and failed specifications are cached separately;
+failed specifications never supply estimates, scores or forecasts.
+A failed prediction or lean-mode replay is fatal, not an exclusion rule.
+Any successful run with exclusions issues a warning regardless of verbosity.
+The graphical interface uses the default policy; alternative policies
+can be selected in a script.
+
+For binary and ordered logit/probit, the package checks a sufficient
+coordinate-wise certificate of separation before invoking the optimizer.
+Let $c_{\min}$ and $c_{\max}$ denote the lowest and highest observed
+response categories in the estimation sample. For a selected regressor,
+consider the direction $d_i=t(x_i-s)$, where $t\in\{-1,1\}$. Without
+a constant or ordered cut points require $s=0$; otherwise an intercept
+adjustment or a common shift of the cut points permits an arbitrary $s$.
+The certificate is
+\[
+\begin{cases}
+d_i\leq 0,& y_i=c_{\min},\\
+d_i=0,& c_{\min}<y_i<c_{\max},\\
+d_i\geq 0,& y_i=c_{\max},
+\end{cases}
+\]
+with at least one strict inequality. Moving along this direction
+strictly increases the likelihood at every finite parameter vector;
+hence a finite maximizer does not exist. This covers, for example,
+a dummy that is nonzero only among observations in the highest response
+category. It is not a complete separation test: directions involving
+several regressors or more general cut-point movements may not be
+detected. Estimator errors, including a non-positive definite matrix
+or failure to converge, are not automatically classified as separation.
+Flags identifying the raw and shifted coordinate directions are returned
+in \lstinline!separation_flags!. When the constant is optional,
+a shifted certificate applies only to models including it.
+
+Even under an exclusion policy, the posterior is conditional on the
+chosen computational support and on consistent classification of fits.
+The chain may explore only one connected component. Neither the warnings
+nor the diagnostics certify convergence to the intended full-space
+posterior. Prior summaries continue to describe the specified prior,
+not a new prior renormalized over excluded specifications.
+
 \baceopts{scalar Options["burn"] = 10}: percentage
 of burn-in draws in \MCcube;
 
@@ -354,7 +414,8 @@ categories based on the type of numbers they can take:
 		\lstinline!binary_threshold!, \lstinline!gamma!, \lstinline!low!,
         \lstinline!high!, and \lstinline!a!.
     \item Scalars or matrices: \lstinline!psi!.
-    \item Strings: \lstinline!mode!, \lstinline!plotspec!, and
+    \item Strings: \lstinline!mode!, \lstinline!plotspec!,
+        \lstinline!fit_error_policy!, and
         the string alternatives for overloadable options.
 \end{enumerate}
 
@@ -425,6 +486,38 @@ output can be found in Section~\ref{sec:outputs}.
 
 
 The result bundle records the selected execution mode as \texttt{MODEL.mode}.
+
+The \MCcube transition diagnostics are returned in the result bundle:
+\begin{itemize}
+    \raggedright
+    \item \lstinline!mc3_iterations! and \lstinline!mc3_retained_draws!:
+    completed iterations and retained states after burn-in, respectively.
+    For a completed chain these equal \lstinline!Nrep! and
+    \lstinline!Nrep-Nburn!.
+    \item \lstinline!mc3_self_proposals!, \lstinline!n_drop_draws!,
+    \lstinline!mc3_accepted_moves!, \lstinline!mc3_mh_rejections!,
+    and \lstinline!mc3_failed_proposals!: mutually exclusive transition
+    counts, whose sum is \lstinline!Nrep! for a completed run.
+    In particular, \lstinline!n_drop_draws! (inadmissible empty proposals)
+    is included in \lstinline!Nrep!.
+    \item \lstinline!mc3_postburn_failed!: failed-fit proposals
+    after burn-in; \lstinline!mc3_distinct_failed!:
+    distinct failed specifications; \lstinline!mc3_certified_failed!:
+    distinct specifications with certified coordinate separation.
+    \item \lstinline!mc3_fit_failures!: a bundle keyed by the binary
+    inclusion mask. Each entry contains the named mask, failure kind
+    (separation, estimator, regressors, moments or weight),
+    message, error code (0 for package-level checks), first iteration,
+    total proposal count and post-burn-in proposal count.
+    \item \lstinline!post_n_models!: distinct successfully fitted
+    specifications encountered, including valid rejected proposals;
+    \lstinline!post_n_models_accepted!: distinct states with positive
+    post-burn-in frequencies.
+\end{itemize}
+A result with \lstinline!mc3_completed=0! has no posterior results;
+in an aborted run the failure diagnostics include the final attempted
+proposal, while completed iterations exclude it.
+
 
 The result bundle contains two scalar diagnostics:
 \begin{description}

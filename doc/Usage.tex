@@ -266,15 +266,16 @@ but a few additional comments should be added:
 		\texttt{Data transformation}, i.e. the \texttt{Threshold
 		for binary dependent variable}, with the minimum value
 		for which the dependent variable takes a value of 1.		
-	\item If we run \pkg{BACE} with either ,"random" or "without"
-		a constant term, two additional lines may be printed below
-		the \texttt{Total number of iterations}: \texttt{Number of
-		rejected draws} and \texttt{Effective number of iterations}.
-		This is due to the fact that, in these cases, an empty model
-		does not exist, so if we have such a specification drawn in
-		an \MCcube simulation, it must be rejected (we cannot implicitly
-		exclude empty specifications from the model space in our drawing schema).
-	\item If \pkg{BACE}  encounters missing values in a dataset,
+	\item Transition counts distinguish lazy self-proposals, inadmissible
+    empty proposals, accepted moves, Metropolis--Hastings rejections, and
+    failed-fit proposals. All completed iterations count towards the
+    requested total, including rejected proposals which retain the
+    current model. If a failure policy explicitly excludes specifications,
+    the output warns that the computational support is restricted.
+    See Section~\ref{sec:fit_error_policy}.
+    The numerical example above was generated before these additional
+    diagnostics were introduced.
+    \item If \pkg{BACE}  encounters missing values in a dataset,
 		a line \texttt{Original number of observations (with missing)}
 		is printed at the bottom of the summary.
 \end{itemize}

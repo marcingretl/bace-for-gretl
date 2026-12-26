@@ -89,6 +89,16 @@ Use `mode="fast"` to cache predictions during MC³ instead, trading higher
 memory use for potentially shorter execution time. Both modes use the
 same posterior weights and model-averaging procedure.
 
+In the development version, each MC³ iteration records one state, including
+self-transitions and rejected proposals. The default
+`fit_error_policy="abort"` stops if a candidate cannot be estimated or scored.
+Scripts may explicitly choose `"exclude_separation"` (only certified
+coordinate separation in binary/ordered logit or probit) or `"exclude"`
+(all diagnosed fit/scoring failures). Exclusion changes the computational
+support and does not guarantee convergence to the intended posterior.
+Consult `mc3_fit_failures` and the transition diagnostics in the result
+bundle.
+
 **IBIC compatibility note:** `bic_type="ibic"` (3) uses the
 sample-size-normalised information matrix of Bollen et al. (2012),
 implemented via the log determinant of the full-sample coefficient covariance

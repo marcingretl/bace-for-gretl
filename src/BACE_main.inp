@@ -28,7 +28,20 @@ function string BACE_main (bundle *M)
     string model_id # string containing model id (0-1 'image')
     scalar model_nr	# iteration number under which model's data are stored in matrices/arrays
     scalar model_nr_old
-    bundle known_models
+    bundle known_models, failed_models
+    scalar allow_empty = M.with_const == 1 || M.ordered
+    scalar exclude_failed = M.fit_error_policy == "exclude"
+    scalar M.mc3_iterations = 0
+    scalar M.mc3_retained_draws = 0
+    scalar M.mc3_self_proposals = 0
+    scalar M.mc3_accepted_moves = 0
+    scalar M.mc3_mh_rejections = 0
+    scalar M.mc3_failed_proposals = 0
+    scalar M.mc3_postburn_failed = 0
+    scalar M.mc3_distinct_failed = 0
+    scalar M.mc3_certified_failed = 0
+    scalar M.mc3_completed = 0
+    bundle M.mc3_fit_failures = _()
     scalar fast = M.mode == "fast"
     # Sample setting for prediction
     if M.Npredict
@@ -95,48 +108,99 @@ function string BACE_main (bundle *M)
     endif
 
     loop while rep <= M.Nrep
-        # Now we draw the number of candidate variable
+        # One proposal = one iteration. Drawing 0 (lazy step), proposing
+        # an inadmissible empty specification, and any rejection all leave
+        # the chain at its current state. Never redraw within a step.
         potential_var = randint(0, M.k)
-
-        # Now we modify the list of variables (remove an existing variable or add a new variable)
-        if potential_var > 0
+        if potential_var == 0
+            M.mc3_self_proposals++
+        else
             mod_struct_draw = M.mod_struct_old
             mod_struct_draw[potential_var] = !mod_struct_draw[potential_var]
             M.k_new = sum(mod_struct_draw)
-            # We decide if to reject current draw
-            if M.with_const != 1 && !M.k_new && !(M.limited_y && M.ordered)
-                M.n_drop_draws += 1
-                continue
-            endif
-            M.mod_struct_new = mod_struct_draw
-            model_id = sprintf("%d", mod_struct_draw)[1:end-1]
-            if inbundle(known_models, model_id)
-                model_nr = known_models[model_id]
-                M.lprob_new = models_lprob[model_nr]
+            if !allow_empty && !M.k_new
+                M.n_drop_draws++
             else
-                # We estimate newly drawn model
-                fit_ok = BACE_estimate(&M, fast)
-                model_nr = rep
-                if fit_ok
-                    last_fitted_model = model_nr
-                endif
-                known_models[model_id] = model_nr
-                models_structure[model_nr] = M.mod_struct_new
-                models_lprob[model_nr] = M.lprob_new
-                models_estimates[model_nr] = M.bhat_tmp ~ M.bvar_tmp
-                if fast
-                    models_yhat[model_nr] = M.Yhat
-                    if M.Npredict
-                        models_forecasts[model_nr] = M.Yhat_predict ~ M.Yhat_predict_var
+                M.mod_struct_new = mod_struct_draw
+                model_id = sprintf("%d", mod_struct_draw)[1:end-1]
+                fit_ok = 1
+                if inbundle(known_models, model_id)
+                    model_nr = known_models[model_id]
+                    M.lprob_new = models_lprob[model_nr]
+                elif inbundle(failed_models, model_id)
+                    # Only possible after an explicit decision to exclude
+                    # failed specifications. Do not retry or cache a weight.
+                    fit_ok = 0
+                else
+                    fit_ok = BACE_estimate(&M, fast)
+                    if fit_ok
+                        model_nr = rep
+                        last_fitted_model = model_nr
+                        known_models[model_id] = model_nr
+                        models_structure[model_nr] = M.mod_struct_new
+                        models_lprob[model_nr] = M.lprob_new
+                        models_estimates[model_nr] = M.bhat_tmp ~ M.bvar_tmp
+                        if fast
+                            models_yhat[model_nr] = M.Yhat
+                            if M.Npredict
+                                models_forecasts[model_nr] = M.Yhat_predict ~ M.Yhat_predict_var
+                            endif
+                        endif
+                    else
+                        # Store only diagnostics, never a sentinel log weight
+                        # or coefficients/predictions from a failed fit.
+                        matrix mask = mod_struct_draw
+                        cnameset(mask, M.all_names_sp_m[(1+(M.with_const == 1)):end])
+                        bundle failure = _(mask=mask, kind=M.fit_error_kind, \
+                            message=M.fit_error, error_code=M.fit_error_code, \
+                            first_iteration=rep, proposals=0, postburn_proposals=0)
+                        failed_models[model_id] = failure
+                        M.mc3_distinct_failed++
+                        if M.fit_error_kind == "separation"
+                            M.mc3_certified_failed++
+                        endif
                     endif
                 endif
-            endif
 
-            # Now we decide if to accept the new model
-            if M.lprob_new-M.lprob_old > log(randgen1(u,0,1))
-                M.lprob_old = M.lprob_new
-                M.mod_struct_old = M.mod_struct_new
-                model_nr_old = model_nr
+                if fit_ok
+                    # For distinct admissible one-bit neighbours, q is
+                    # symmetric: q(gamma'|gamma)=1/(K+1).
+                    if M.lprob_new-M.lprob_old > log(randgen1(u,0,1))
+                        M.lprob_old = M.lprob_new
+                        M.mod_struct_old = M.mod_struct_new
+                        model_nr_old = model_nr
+                        M.mc3_accepted_moves++
+                    else
+                        M.mc3_mh_rejections++
+                    endif
+                else
+                    M.mc3_failed_proposals++
+                    failed_models[model_id].proposals++
+                    if rep > M.Nburn
+                        failed_models[model_id].postburn_proposals++
+                        M.mc3_postburn_failed++
+                    endif
+                    if !exclude_failed && !(M.fit_error_policy == "exclude_separation" && failed_models[model_id].kind == "separation")
+                        # Do not silently give failed numerical fits zero
+                        # posterior mass. Abort without reporting averages.
+                        M.mc3_fit_failures = failed_models
+                        M.mc3_iterations = rep-1
+                        M.mc3_retained_draws = sum(models_counter)
+                        bundle failure = failed_models[model_id]
+                        string selected = "(no candidate regressors)"
+                        if M.k_new
+                            strings names = cnameget(failure.mask)
+                            matrix selected_idx = selifc(seq(1,M.k), mod_struct_draw)
+                            if M.k_new == 1
+                                selected = names[selected_idx[1]]
+                            else
+                                selected = flatten(names[selected_idx], ", ")
+                            endif
+                        endif
+                        return sprintf("MC3 iteration %d: %s (%s; code %d); mask %s; selected: %s. No posterior results. Inspect the failed specification and fit_error_policy", \
+                            rep, failure.message, failure.kind, failure.error_code, model_id, selected)
+                    endif
+                endif
             endif
         endif
 
@@ -155,6 +219,21 @@ function string BACE_main (bundle *M)
     endloop
     if !M.show_progress
         BACE_print_status(null, 1, 18)
+    endif
+
+    M.mc3_iterations = M.Nrep
+    M.mc3_retained_draws = sum(models_counter)
+    M.mc3_fit_failures = failed_models
+    if M.mc3_retained_draws != M.Nrep-M.Nburn
+        return "Internal MC3 error: incorrect number of retained states"
+    endif
+    if M.mc3_iterations != M.mc3_self_proposals + M.n_drop_draws + M.mc3_accepted_moves + M.mc3_mh_rejections + M.mc3_failed_proposals
+        return "Internal MC3 error: inconsistent transition counts"
+    endif
+    M.mc3_completed = 1
+    if M.mc3_distinct_failed
+        printf "\nWARNING: %d distinct failed specifications excluded (%d certified coordinate separations); %d proposals rejected. Results concern the computationally restricted model space, not necessarily the intended posterior.\n", \
+            M.mc3_distinct_failed, M.mc3_certified_failed, M.mc3_failed_proposals
     endif
 
     # Now we collect results (averaging and rankings)
