@@ -44,7 +44,7 @@ function void BACE_contingency_heatmap (const bundle M, const string basename)
         endif
     endif
 
-    # Category labels must be available from xtab
+    # Category labels must be available from the classification matrix
     errorif(nelem(actual) != rows(C) || nelem(predicted) != cols(C), \
       "Missing category labels in contingency matrix")
 

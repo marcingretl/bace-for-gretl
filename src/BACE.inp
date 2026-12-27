@@ -64,13 +64,6 @@ function bundle BACE (list Y "Dependent variable(s)",
         return MODEL
     endif
 
-    # Data transformation (if needed)
-    if MODEL["data_trans"] == 1
-        X_list = stdize(X_list, -1)
-    elif MODEL["data_trans"] == 2
-        X_list = stdize(X_list, 0)
-    endif
-
     # Handling missing values
     Norig = $nobs
     scalar was_ts = $datatype == 2
@@ -108,6 +101,11 @@ function bundle BACE (list Y "Dependent variable(s)",
             funcerr "@err !!!"
         endif
     else
+        if MODEL.data_trans
+            list raw_X = MODEL.X_list
+            list transformed_X = BACE_transform_data(&MODEL, raw_X)
+            MODEL.X_list = transformed_X
+        endif
         BACE_setup(&MODEL, Norig)
         if MODEL.Npredict && !MODEL.y_lag
             smpl MODEL.first_obs MODEL.last_obs

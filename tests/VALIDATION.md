@@ -80,6 +80,31 @@ do not establish compatibility of every runtime API with the current
 release. Plot calls were exercised but rendered plots could not be
 inspected without gnuplot. The complete interactive GUI, regenerated
 PDF and packaged smoke test must be checked on the supported gretl
-version before release. The common-sample change does not constitute
-a separate validation of transformation/standardization leakage in
-holdout forecasts (`data_trans`).
+version before release. Stage VI adds separate validation of transformation leakage,
+classification matrices and the UK M1 posterior; see below.
+
+## Stage VI validation (post-Stage-V source split)
+
+- `transform_regression.inp`: six combinations of centering or
+  standardization and 0, 1 or 2 automatically generated response lags.
+  Compare full posterior coefficient summaries, fitted values and
+  forecasts with independent training-only preprocessing. Change only
+  held-out regressors by large constants and confirm no change to
+  training statistics or posterior; forecast values do change.
+  Check incomplete cross-sectional cases and named prior aliases.
+- `contingency_regression.inp`: square labeled count matrices with
+  nonconsecutive outcome labels and never-predicted categories, plus
+  the public binary classifier path. The source runner rejects the
+  `chdtrc domain error` output. This avoids the undefined test in BACE;
+  it does not patch libgretl's general-purpose `xtab`.
+- `make test-ukm1`: independent C++17 enumeration (no gretl library)
+  of 1,048,575 masks for each of three sample schemes, plus 500,000
+  MC3 iterations with the actual BACE UK M1 example. The exact
+  common-sample posterior mean size is 10.272216335; the historical
+  mixed-sample target is 7.710228612 and is not a valid posterior on
+  a single observed sample. The MC3 comparison checks all 20 PIPs
+  and mean model size within prespecified Monte Carlo tolerances.
+- `doc/Migration.tex` documents the impacts on reproduction and
+  public outputs. Current `examples/*.txt` and manual figures are
+  marked historical; regenerate before publication with the release
+  build. The version is deliberately unchanged in this patch.

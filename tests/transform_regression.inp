@@ -1,0 +1,116 @@
+# The holdout may change forecasts, never the training transformation or
+# posterior. Match explicit preprocessing with the training mean and
+# population SD (stdize(X,0)), including dynamic lag history.
+set verbose off
+include ../library_BACE.inp
+nulldata 120
+setobs 1 1990 --time-series
+set seed 982143
+series x1 = normal()
+series x2 = normal()
+series y = 0.3*x1 - 0.2*x2 + normal()
+list X = x1 x2
+scalar nrep = 12000
+loop lag=0..2
+    loop mode=1..2
+        smpl 1+lag 110
+        scalar c1 = mean(x1)
+        scalar c2 = mean(x2)
+        scalar s1 = mode==1 ? 1 : sd(x1)*sqrt(($nobs-1)/$nobs)
+        scalar s2 = mode==1 ? 1 : sd(x2)*sqrt(($nobs-1)/$nobs)
+        smpl full
+        series manual1 = (x1-c1)/s1
+        series manual2 = (x2-c2)/s2
+        list T = manual1 manual2
+        matrix psi = ones(lag+2)*0.3
+        psi[lag+1]=0.4
+        psi[lag+2]=0.6
+        strings pn = array(lag+2)
+        strings pt = array(lag+2)
+        loop j=1..lag
+            pn[j] = sprintf("y_%d",j)
+            pt[j] = pn[j]
+        endloop
+        pn[lag+1]="x1"
+        pn[lag+2]="x2"
+        pt[lag+1]="manual1"
+        pt[lag+2]="manual2"
+        rnameset(psi,pn)
+        bundle opts = _(model_prior="custom",psi=psi,y_lag=lag,alpha=1,data_trans=mode, \
+            Npredict=10,Nrep=nrep,Nrank=2^(lag+2),bic_type="bic",show_progress=0,do_plot=0,verbosity=0)
+        set seed 12345678
+        bundle A = BACE(y,X,opts)
+        assert(A.estimation_nobs==110-lag && A.data_trans_nobs==110-lag)
+        assert(max(abs(A.data_trans_stats-{c1,s1;c2,s2}))<1e-12)
+        assert(max(abs(A.psi-psi))<1e-12)
+        opts.data_trans=0
+        rnameset(psi,pt)
+        opts.psi=psi
+        set seed 12345678
+        bundle B = BACE(y,T,opts)
+        assert(max(abs(A.Post_Results-B.Post_Results))<1e-9)
+        assert(max(abs(A.Yhat-B.Yhat))<1e-9)
+        assert(max(abs(A.prediction-B.prediction))<1e-8)
+        # Alter holdout regressors by extreme amounts: training estimates
+        # and visits must remain identical, forecasts may differ.
+        series v1=x1+100*(time>110)
+        series v2=x2-200*(time>110)
+        list V=v1 v2
+        pn[lag+1]="v1"
+        pn[lag+2]="v2"
+        rnameset(psi,pn)
+        opts.psi=psi
+        opts.data_trans=mode
+        set seed 12345678
+        bundle C = BACE(y,V,opts)
+        assert(max(abs(A.data_trans_stats-C.data_trans_stats))<1e-12)
+        assert(max(abs(A.Post_Results-C.Post_Results))<1e-9)
+        assert(max(abs(A.Yhat-C.Yhat))<1e-9)
+        assert(max(abs(A.prediction[,2]-C.prediction[,2]))>1)
+        printf "PASS training-only transformation: lag=%d mode=%d\n",lag,mode
+    endloop
+endloop
+# Noncontiguous cross-section complete cases, no holdout: all centering
+# and scaling parameters must use only the common valid observations.
+nulldata 100
+set seed 982143
+series x1=normal()
+series x2=normal()
+series y=normal()
+series y = (obs%7 == 0) ? NA : y
+list X = x1 x2
+smpl y X --no-missing
+matrix S = {mean(x1),sd(x1)*sqrt(($nobs-1)/$nobs);mean(x2),sd(x2)*sqrt(($nobs-1)/$nobs)}
+scalar n = $nobs
+smpl full
+matrix psi = {0.25,0.75}
+cnameset(psi,defarray("s_x1","s_x2"))
+bundle R=BACE(y,X,_(model_prior="custom",psi=psi,data_trans="standardizing",Nrep=1000,verbosity=0,show_progress=0,do_plot=0))
+assert(R.estimation_nobs==n && R.data_trans_nobs==n)
+assert(max(abs(R.data_trans_stats-S))<1e-12)
+assert(max(abs(R.psi-psi'))<1e-12)
+printf "PASS common complete-case transformation and legacy transformed names\n"
+# A name collision must not overwrite an existing caller series and
+# a lag-only specification must not require any exogenous transformation.
+nulldata 120
+setobs 1 1990 --time-series
+set seed 982143
+series x1=normal()
+series x2=normal()
+series y=normal()
+series s_x1=normal()
+series chk=s_x1
+list X = x1 x2
+R = BACE(y,X,_(data_trans=2,Nrep=1000,Npredict=10,verbosity=0,show_progress=0,do_plot=0))
+assert(max(abs(s_x1-chk))==0)
+printf "PASS caller data unchanged with name collision\n"
+list X0 = null
+R = BACE(y,X0,_(y_lag=2,data_trans=2,Nrep=1000,Npredict=10,verbosity=0,show_progress=0,do_plot=0))
+assert(R.estimation_nobs==108 && R.data_trans_nobs==108 && nelem(R.data_trans_stats)==0)
+printf "PASS lag-only candidate pool\n"
+series xx=1+(time>110)*time
+list X = xx x2
+catch R = BACE(y,X,_(data_trans=2,Nrep=1000,Npredict=10,verbosity=0,show_progress=0,do_plot=0))
+assert($error)
+printf "PASS zero training scale rejected\n"
+printf "All transformation regression checks passed.\n"

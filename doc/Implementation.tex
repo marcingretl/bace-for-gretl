@@ -137,7 +137,13 @@ and \textit{K} stands for the number of independent variables%
 explanatory variables; possible options are: 0---none, 1---centering
 (i.e., subtracting the mean from each value of a variable),
 2---standardizing (centering a variable and additional dividing
-by its standard deviation);
+by its standard deviation, with divisor $N$). Transformations use only
+the common estimation observations, not the forecast holdout. The
+centering and scaling parameters are applied unchanged to the forecast
+regressors. Automatically generated dependent-variable lags and the
+constant are not transformed. Named custom prior probabilities may
+use the original regressor names; the bundle records the mapping and
+training parameters (see Section~\ref{sec:migration4});
 
 \baceopts{scalar Options["do_joint"] = 0}: the type of
 jointness analysis; possible values are: 0---none,

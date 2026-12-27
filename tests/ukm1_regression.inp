@@ -1,0 +1,28 @@
+# Optional long regression: UK M1, same options as bundled example.
+# The independent reference is calculated by ukm1_reference.py.
+set verbose off
+include ../library_BACE.inp
+open ../examples/UKM1.gdt --quiet
+lags 4 ; m p y Rn
+list X = p p_1 p_2 p_3 p_4 y y_1 y_2 y_3 y_4 Rn Rn_1 Rn_2 Rn_3 Rn_4
+# Cross-check the independent enumerator's best models against gretl.
+smpl 2 86
+ols m m_1 p y_1 Rn --quiet
+assert(abs(-2*$lnl+$ncoeff*ln(86/(2*$pi))+477.140427377)<1e-6)
+smpl 5 86
+ols m m_1 p y_1 Rn --quiet
+assert(abs(-2*$lnl+$ncoeff*ln($nobs/(2*$pi))+457.724252383)<1e-6)
+ols m m_1 m_4 p p_3 y_1 Rn Rn_2 --quiet
+assert(abs(-2*$lnl+$ncoeff*ln($nobs/(2*$pi))+461.828090396)<1e-6)
+ols m m_1 m_4 p p_3 y_1 y_2 Rn Rn_2 --quiet
+assert(abs(-2*$lnl+$ncoeff*ln($nobs/(2*$pi))+462.060175853)<1e-6)
+smpl full
+set seed 1000000
+bundle R=BACE(m,X,_(y_lag=4,with_const=2,model_prior="binomial",bic_type="hbic",Nrank=20,Npredict=16,Nrep=500000,burn=50,verbosity=0,show_progress=0,do_plot=0))
+assert(R.mc3_completed && R.first_obs==5 && R.last_obs==86 && R.estimation_nobs==82)
+matrix ref = {0.999999;0.513014;0.375091;0.775218;0.677838;0.461742;0.392117;0.504132;0.333812;0.322881;0.716265;0.413996;0.348539;0.424666;0.996317;0.577508;0.505229;0.265264;0.239683;0.428901}
+scalar max_error = max(abs(R.Post_Results[,1]-ref))
+printf "UK M1: E[size|y]=%.8f; max PIP error=%.8f\n",R.mod_size_av,max_error
+# Allow for MC3 sampling error and changing RNG streams across gretl versions.
+assert(abs(R.mod_size_av-10.272216335)<0.15 && max_error<0.05)
+printf "All UK M1 MC3 reference checks passed.\n"

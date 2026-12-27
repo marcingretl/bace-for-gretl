@@ -1,0 +1,77 @@
+/*
+   BACE -- package implementing Bayesian Averaging of Classical Estimates for gretl
+   Copyright (C) 2018 Marcin Błażejowski and Jacek Kwiatkowski
+
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU General Public License as published by
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+   GNU General Public License for more details.
+
+   You should have received a copy of the GNU General Public License
+   along with this program. If not, see <http://www.gnu.org/licenses/>.
+   */
+
+function list BACE_transform_data (bundle *M, list X)
+    # Estimate preprocessing parameters on the common training sample.
+    # Return the transformed original X list (not the generated Y lags).
+    scalar start = $t1
+    scalar endobs = $t2
+    if M.y_lag
+        series Y = M.Y
+        list XL = lags(M.y_lag,Y) X
+        smpl Y XL --no-missing
+        if $datatype != 2
+            funcerr "BACE: missing lag history breaks the contiguous time-series sample"
+        endif
+    endif
+    if M.Npredict
+        if $nobs != $t2-$t1+1 || M.Npredict >= $nobs
+            funcerr "BACE: forecasting requires a contiguous sample with sufficient training observations"
+        endif
+        smpl $t1 $t2-M.Npredict
+    endif
+    scalar n = $nobs
+    M.data_trans_nobs = n
+    if !nelem(X)
+        matrix M.data_trans_stats = {}
+        strings M.data_trans_names = array(0)
+        return X
+    endif
+    matrix S = zeros(nelem(X),2)
+    S[,2] = 1
+    loop j=1..nelem(X)
+        S[j,1] = mean(X[j])
+        if M.data_trans == 2
+            # Match stdize(X,0): population SD, with divisor N.
+            S[j,2] = sd(X[j])*sqrt((n-1)/n)
+        endif
+        if !ok(S[j,1]) || !ok(S[j,2]) || S[j,2] <= 0
+            errorif(1,sprintf("BACE: invalid training-sample transformation for %s",varnames(X)[j]))
+        endif
+    endloop
+    rnameset(S,X)
+    cnameset(S,defarray("Center","Scale"))
+    M.data_trans_stats = S
+
+    # Let gretl create collision-safe c_/s_ series and names on training.
+    list out = stdize(X,M.data_trans==1 ? -1 : 0)
+    strings names = varnames(out)
+    M.data_trans_names = names
+    # In time series, retain pre-estimation history and transform holdout
+    # observations with exactly the same training parameters.
+    # Without a dynamic/forecast restriction, leave the original sample
+    # mask alone (in particular, a non-contiguous cross section).
+    if M.y_lag || M.Npredict
+        smpl start endobs
+    endif
+    loop j=1..nelem(X)
+        string name = names[j]
+        series @name = (X[j]-S[j,1])/S[j,2]
+    endloop
+    return out
+end function

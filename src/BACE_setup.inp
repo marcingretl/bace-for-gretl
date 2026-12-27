@@ -75,6 +75,9 @@ function void BACE_setup (bundle *M, int Norig)
     scalar M.first_obs = $t1
     scalar M.last_obs = $t2
     scalar M.forecast_last_obs = $t2
+    if M.Npredict && $nobs != $t2-$t1+1
+        funcerr "BACE: forecasting requires a contiguous sample"
+    endif
     if M.Npredict >= $nobs
         funcerr "BACE: forecast horizon leaves no estimation observations"
     endif
@@ -138,6 +141,9 @@ function void BACE_setup (bundle *M, int Norig)
     endif
     scalar M.N = $nobs
     scalar M.estimation_nobs = M.N
+    if M.data_trans && M.data_trans_nobs != M.N
+        funcerr "BACE: transformation and estimation samples differ"
+    endif
     if M.Npredict
         # All competing models must share the training design. A category
         # absent from training cannot have its parameter/cutpoint estimated.
@@ -147,13 +153,15 @@ function void BACE_setup (bundle *M, int Norig)
                 funcerr "BACE: an outcome category is absent from the estimation sample after reserving the forecast horizon"
             endif
         endif
+    endif
+    if M.Npredict || M.data_trans
         list Dlist = X_list
         if M.with_const == 1 || M.ordered
             Dlist = const Dlist
         endif
         matrix D = {Dlist}
         if rows(D) < cols(D) || rank(D) < cols(D)
-            funcerr "BACE: the candidate design is rank deficient on the estimation sample after reserving the forecast horizon"
+            funcerr "BACE: the candidate design is rank deficient on the common estimation sample"
         endif
     endif
     # Precompute certificates on the actual estimation sample, once only.
@@ -262,13 +270,30 @@ function void BACE_setup (bundle *M, int Norig)
             if !nelem(psi_names)
                 funcerr "Prior Inclusion Probabilities (psi) matrix does not have variable names"
             endif
-            loop foreach x X_list
+            strings candidate_names = varnames(X_list)
+            strings raw_names = array(0)
+            if M.data_trans && nelem(M.data_trans_stats)
+                raw_names = rnameget(M.data_trans_stats)
+            endif
+            loop j=1..M.k
+                string presented = M.all_names_sp_m[j+(M.with_const == 1)]
+                string raw_name = presented
+                scalar raw_index = j-M.y_lag
+                if M.data_trans && raw_index > 0 && raw_index <= nelem(raw_names)
+                    raw_name = raw_names[raw_index]
+                endif
+                # Accept original names, the displayed name (including
+                # actual Y lag names), or the estimator's transformed name.
+                scalar matches = 0
                 loop i=1..nelem(psi_names)
-                    if psi_names[i] == "$x"
-                        psi_tmp[inlist(X_list, "$x")] = M.psi[i]
-                        break
+                    if psi_names[i] == raw_name || psi_names[i] == presented || psi_names[i] == candidate_names[j]
+                        psi_tmp[j] = M.psi[i]
+                        matches++
                     endif
                 endloop
+                if matches > 1
+                    funcerr sprintf("BACE: ambiguous prior inclusion probability for %s",raw_name)
+                endif
             endloop
             if sum(ok(psi_tmp)) != nelem(psi_tmp)
                 if sum(!ok(psi_tmp)) == 1

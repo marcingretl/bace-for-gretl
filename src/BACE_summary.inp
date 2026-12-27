@@ -25,8 +25,6 @@ function void BACE_summary (bundle *M)
     matrix percents1, percents2, tmpm
     scalar NORM = M.Nrep - M.Nburn
     series Y = M.Y
-    series Yhat
-    list xtab_l
     scalar yvals = M.model_type == "mlogit" ? nelem(M.yvals)-1 : 1
     if M.prior_name == "custom"
         title = cnameget(M.psi)
@@ -263,14 +261,8 @@ function void BACE_summary (bundle *M)
         else
             M.Yhat = M.Yhat .>= M.binary_threshold
         endif
-        Yhat = M.Yhat
-        # A classifier can predict a single category for the whole sample.
-        # The predicted labels are discrete even in this degenerate case.
-        setinfo Yhat --discrete
-        xtab_l = Y Yhat
-        xtab xtab_l --zeros --no-totals --quiet
-        M.contingency = $result
-        M.correctly_predicted = sum(Y == Yhat)
+        M.contingency = BACE_contingency({Y}, M.Yhat, values(Y))
+        M.correctly_predicted = sum(diag(M.contingency))
     endif
 
     # Forecasts

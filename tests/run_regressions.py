@@ -16,6 +16,8 @@ TESTS = [
     ('enumeration_regression', 'All enumeration regression checks passed.'),
     ('prior_regression', 'All prior regression checks passed.'),
     ('sample_regression', 'All sample regression checks passed.'),
+    ('transform_regression', 'All transformation regression checks passed.'),
+    ('contingency_regression', 'All contingency regression checks passed.'),
     ('examples_regression', 'All bundled-data example smoke checks passed.'),
 ]
 
@@ -24,24 +26,31 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--gretl', default='gretlcli')
     p.add_argument('--log-dir', type=Path)
+    p.add_argument('--ukm1', action='store_true', help='run exhaustive and 500,000-step UK M1 regression only')
     args = p.parse_args()
     root = Path(__file__).resolve().parent
     cli = str(Path(args.gretl).resolve()) if '/' in args.gretl else args.gretl
     env = dict(os.environ, OMP_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1')
     if args.log_dir:
         args.log_dir.mkdir(parents=True, exist_ok=True)
-    for test, marker in TESTS:
+    if args.ukm1:
+        subprocess.run([sys.executable, 'ukm1_reference.py'], cwd=root, env=env, check=True)
+    selected = [('ukm1_regression','All UK M1 MC3 reference checks passed.')] if args.ukm1 else TESTS
+    for test, marker in selected:
         result = subprocess.run([cli, '-b', test+'.inp'], cwd=root, env=env,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 text=True, errors='replace')
         if args.log_dir:
             (args.log_dir/(test+'.log')).write_text(result.stdout)
         # Some gretl versions return status 0 after an execution error.
-        if result.returncode or marker not in result.stdout:
+        if result.returncode or marker not in result.stdout or 'chdtrc domain error' in result.stdout:
             print(result.stdout, file=sys.stderr)
             print(f'FAIL {test}: status={result.returncode}, expected completion marker: {marker}', file=sys.stderr)
             return 1
         print(f'PASS {test}', flush=True)
+    if args.ukm1:
+        print('All UK M1 reference tests passed.', flush=True)
+        return 0
     result = subprocess.run([sys.executable,'test_changelog.py'], cwd=root)
     if result.returncode:
         return result.returncode

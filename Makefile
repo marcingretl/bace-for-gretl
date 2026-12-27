@@ -19,10 +19,13 @@ $(PKG).gfn: pkg.inp library_BACE.inp $(PKG).spec $(wildcard src/*.inp)
 $(PKG).zip: $(PKG).gfn pdfdoc
 	echo makepkg $(PKG).zip | $(GRETLCLI) -t -
 
-.PHONY : pdfdoc test clean distclean
+.PHONY : pdfdoc test test-ukm1 clean distclean
 
 test:
 	python3 tests/run_regressions.py --gretl "$(GRETLCLI)"
+
+test-ukm1:
+	python3 tests/run_regressions.py --gretl "$(GRETLCLI)" --ukm1
 
 pdfdoc:
 	@$(MAKE) -C doc

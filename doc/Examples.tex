@@ -31,7 +31,7 @@ the following examples:
 		\textbf{dataset}: \texttt{UK\_Inflation\_1875-1991.gdt}
 	\item \texttt{UKM1.inp} -- UK M1 model by David F. Hendry
 		in the version published in \cite{KrolzigHendry-Computer_automation-2001}.
-		This example closely replicates results published
+		Historical BACE 3.x output closely resembled results published
 		in \cite{econometrics8020021}.\newline
 		\textbf{results}: \texttt{UKM1.txt}\newline
 		\textbf{dataset}: \texttt{UKM1.gdt}
@@ -62,14 +62,18 @@ the following examples:
         \textbf{dataset}: \texttt{greene9\_1.gdt} (gretl data collection)
 \end{enumerate}
 
-All eight scripts use the default lean execution mode in version 3.21.
-The accompanying text files contain reference results. For an illustration
-of the new probability diagnostics, Table~\ref{tab:example_prob_corr}
-reports values directly from these files.
+All eight scripts use the default lean execution mode. The accompanying
+text files, numerical values, and figures in this section were generated
+with BACE 3.21 and are retained as historical reference material until
+the examples are regenerated using the release build. Do not interpret
+them as current 4.0 results: in particular, the revised common-sample
+UK M1 results are given in Section~\ref{sec:ukm1_migration}.
+Table~\ref{tab:example_prob_corr} reports historical probability diagnostics
+directly from the distributed reference files.
 
 \begin{table}[htbp]
     \centering\small
-    \caption{Probability correlations in the distributed examples.}
+    \caption{Historical probability correlations in the BACE 3.21 examples.}
     \label{tab:example_prob_corr}
     \begin{tabular}{lrrr}\hline\hline
         Example & Post-burn-in models & All models & Ranking\\\hline
@@ -100,7 +104,7 @@ candidate regressors have prior inclusion probabilities from 0.1 to
 mean 4.5 and standard deviation $\sqrt{1.65}\simeq 1.284523$.
 The posterior mean and standard deviation are 4.836556 and 1.339344,
 respectively. Model size in this setting excludes the mandatory constant.
-To reproduce the reference results and save the custom-prior plots,
+To rerun the analysis and save the custom-prior plots,
 keep the first estimation and the original seed in \texttt{logit.inp}
 unchanged, and replace the second estimation by the following call:
 \noindent\begin{minipage}{\linewidth}
@@ -164,13 +168,13 @@ standard deviation, not a 95\% prediction interval.
 \begin{figure}[!htbp]
     \centering
     \includegraphics[width=0.8\textwidth]{PNG/UKM1-fitted}
-    \caption{Observed and model-averaged fitted values for UK M1
+    \caption{Historical BACE 3.21 fitted values for UK M1
         within the estimation sample.}
     \label{fig:ukm1_fitted}
 
     \medskip
     \includegraphics[width=0.8\textwidth]{PNG/UKM1-predict}
-    \caption{Model-averaged dynamic forecasts for UK M1, 1985:3--1989:2.
+    \caption{Historical BACE 3.21 dynamic forecasts for UK M1, 1985:3--1989:2.
         Bars indicate $\pm$ one predictive standard deviation.}
     \label{fig:ukm1_predict}
 \end{figure}

@@ -1,0 +1,28 @@
+# Class counts, including never-predicted categories, without chi-square.
+set verbose off
+include ../library_BACE.inp
+matrix a = {0;1;2;3;0;1;2;3}
+matrix p = ones(8)
+matrix vals = {0;1;2;3}
+matrix C = BACE_contingency(a,p,vals)
+assert(rows(C)==4 && cols(C)==4)
+assert(max(abs(C[,2]-2))==0 && sum(C)==8 && sum(diag(C))==2)
+assert(rnameget(C)[4]=="3" && cnameget(C)[2]=="1")
+matrix a = {-2;4;4;9;-2;9;4}
+matrix p = {4;4;-2;9;9;9;4}
+C = BACE_contingency(a,p,{-2;4;9})
+assert(max(abs(C-{0,1,1;1,2,0;0,0,2}))==0)
+assert(rnameget(C)[1]=="-2" && cnameget(C)[3]=="9")
+# Force a constant predicted class via a concentrated binary response
+# and nearly empty prior; verify counts and accuracy in the public API.
+nulldata 120
+set seed 982143
+series x1 = normal()
+series x2 = normal()
+series y = (obs>100)
+list X = x1 x2
+bundle R = BACE(y,X,_(model_type="logit",model_prior="custom",psi=0.000001,alpha=1,Nrep=1000,verbosity=0,show_progress=0,do_plot=0))
+assert(rows(R.contingency)==2 && cols(R.contingency)==2)
+assert(sum(R.contingency)==120 && R.correctly_predicted==100)
+assert(sum(R.contingency[,2])==0)
+printf "All contingency regression checks passed.\n"

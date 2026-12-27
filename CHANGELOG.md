@@ -63,6 +63,16 @@ For versions 1.0–3.21, see [ChangeLog.txt](ChangeLog.txt).
 - Validate scalar and vector prior inclusion probabilities, including
   unnamed or malformed vectors and infeasible nonempty prior means.
 
+- Estimate centering/standardization parameters on the common training
+  sample only and apply them unchanged to held-out observations. Accept
+  named custom priors against the original regressor names even when
+  transformation is enabled; retain the historical transformed names
+  when unambiguous and expose the preprocessing parameters.
+- Handle dynamic candidate pools consisting solely of dependent-variable lags.
+- Construct a labeled, square classification matrix directly from
+  actual/predicted counts, avoiding an undefined independence test for
+  constant predictions (the `chdtrc domain error` diagnostic).
+
 ### Changed
 
 - Report exact rank deficiencies explicitly rather than silently dropping
@@ -124,3 +134,12 @@ For versions 1.0–3.21, see [ChangeLog.txt](ChangeLog.txt).
   and bundled examples.
 - Provide a strict source-regression runner, package smoke check and
   reproducible memory/time benchmark; document the validation scope.
+
+- Test preprocessing against independent training-only transformations
+  for static and dynamic fits, including invariance to held-out changes,
+  missing complete cases and named custom priors. Test classification
+  counts with empty predicted categories.
+- Add an optional independent C++ enumeration of all 1,048,575 UK M1
+  masks plus a 500,000-iteration BACE comparison (`make test-ukm1`).
+- Add a migration appendix documenting substantive differences from
+  BACE 3.x and the UK M1 common-sample correction.

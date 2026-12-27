@@ -144,6 +144,14 @@ Additional resources:
 - [BACE package documentation (PDF)](https://gretl.sourceforge.net/current_fnfiles/unzipped/BACE.pdf)
 - [SourceForge issue tracker](https://sourceforge.net/p/bace-for-gretl/tickets/)
 
+## Migration to BACE 4.0
+
+See the migration appendix in `doc/Migration.tex` for posterior-target
+changes, common-sample estimation, preprocessing, odds-ratio diagnostics
+and the independent UK M1 reference. Preserve BACE 3.x and the original
+inputs for archival reproduction; rerun affected analyses with the
+new package. The old example outputs are historical until regenerated.
+
 ## Development validation
 
 Run the source-tree regression suite before packaging:
@@ -159,6 +167,15 @@ See [tests/VALIDATION.md](tests/VALIDATION.md) for exact-enumeration
 coverage, numerical and sample checks, benchmark methodology, and the
 remaining release checks. The benchmark can be repeated independently
 of the regression suite using `tests/benchmark.py`.
+
+An optional, longer UK M1 reference suite independently enumerates all
+1,048,575 admissible masks, then compares a full 500,000-step MC3 run
+against the exact common-sample posterior. It requires a C++17 compiler
+(`CXX`, default `c++`):
+
+```sh
+make test-ukm1 GRETLCLI="$(command -v gretlcli)"
+```
 
 ## Reference
 

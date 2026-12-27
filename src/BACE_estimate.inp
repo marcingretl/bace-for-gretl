@@ -42,7 +42,8 @@ function scalar BACE_estimate (bundle *M, const bool get_predictions[1],
         mod_struct_new_Y_lags = M.mod_struct_new[1:M.y_lag]
         if sum(mod_struct_new_Y_lags) > 0
             Y_lags = lags(selifc(seq(1,M.y_lag), mod_struct_new_Y_lags), Y)
-            mod_struct_new = zeros(M.y_lag)' ~ M.mod_struct_new[M.y_lag+1:]
+            mod_struct_new = M.mod_struct_new
+            mod_struct_new[1:M.y_lag] = 0
         else
             mod_struct_new = M.mod_struct_new
         endif

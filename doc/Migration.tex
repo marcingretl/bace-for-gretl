@@ -1,0 +1,172 @@
+\section{Migration from BACE 3.x to BACE 4.0}
+\label{sec:migration4}
+
+The 4.0 development series retains the public \texttt{BACE},
+\texttt{BACE\_Print} and \texttt{BACE\_Plot} entry points and the
+existing option names wherever possible. However, the computational
+semantics are not identical to those of 3.x. In particular, identical
+seeds need not produce identical chains, and a corrected posterior
+target may change substantive results. Users should retain the original
+package version, input data, model options, gretl version, seed and
+result bundle for exact archival reproduction.
+
+\subsection{Which analyses should be rerun?}
+
+\begin{itemize}
+    \item \textbf{Dynamic specifications.} All candidate masks are now
+    estimated on one common sample, including masks that omit some or
+    all dependent-variable lags. Earlier likelihoods calculated over
+    different samples are not comparable as evidence for one observed
+    data vector. The common sample preserves available lag history,
+    and the bundle records its bounds and size.
+    \item \textbf{IBIC.} The corrected information-matrix score uses
+    the appropriate log determinant and a positive-definiteness check.
+    Use \texttt{ibic\_legacy} solely when investigating the historical
+    score; this setting does not undo the other 4.0 corrections.
+    \item \textbf{MC$^3$ and failure handling.} Each iteration records
+    one state, including self-transitions and rejected proposals.
+    Initialization uses the specified prior when requested or as a
+    bounded fallback. The default failure policy now aborts on an
+    unestimable candidate instead of silently assigning it zero weight.
+    Explicitly excluding failed fits restricts the computational support
+    and must be documented. Inspect the returned transition and failure
+    diagnostics before drawing conclusions.
+    \item \textbf{Nonlinear posterior summaries.} Coefficient and
+    forecast moments use stable centered mixtures. Lognormal odds-ratio
+    moments are evaluated in the log domain, including the exclusion mass
+    at one. Use \texttt{log\_oddsratios} and
+    \texttt{oddsratio\_status} when ordinary moments are outside the
+    representable range.
+    \item \textbf{EBIC and priors.} The historical EBIC score
+    $\mathrm{BIC}+\gamma\log\binom{K}{s}$ is retained. The corrected
+    effective prior uses the same negative half-score penalty as MC$^3$,
+    not a different prior adjustment. The binomial and beta-binomial
+    calibration now uses log weights, including nonempty-mask conditioning.
+    Infeasible prior means are diagnosed rather than silently altered.
+    \item \textbf{Data preprocessing.} Centering and standardization
+    use the common estimation sample, excluding held-out observations.
+    A named custom prior can be specified using the original regressor
+    names, including when preprocessing is enabled. Previously accepted
+    transformed names remain supported when unambiguous. Coefficients,
+    odds ratios and marginal effects remain on the transformed scale
+    when a transformation is requested.
+    \item \textbf{Classification summaries.} The matrix
+    \texttt{contingency} has one row and one column per observed outcome
+    category, even if a classifier never predicts some categories. Its
+    dimension and labels may therefore differ from 3.x rectangular
+    tables. Classification accuracy is derived from the diagonal count;
+    no chi-square independence test is needed.
+\end{itemize}
+
+\subsection{Preprocessing and forecast evaluation}
+
+Let $\mathcal T$ denote the common estimation sample after reserving
+the forecast horizon. For each supplied explanatory series $x_j$ set
+\[
+    \bar x_{j,\mathcal T}=\frac{1}{|\mathcal T|}
+          \sum_{t\in\mathcal T}x_{jt},\qquad
+    s_{j,\mathcal T}=\sqrt{\frac{1}{|\mathcal T|}
+          \sum_{t\in\mathcal T}(x_{jt}-\bar x_{j,\mathcal T})^2}.
+\]
+In the centering case, use $s_{j,\mathcal T}=1$. In the standardizing
+case the divisor is $|\mathcal T|$, matching the historical
+\texttt{stdize(X,0)} convention. The actual transformed value is
+\[
+    x_{jt}^{*}=(x_{jt}-\bar x_{j,\mathcal T})/s_{j,\mathcal T}
+\]
+both inside and outside $\mathcal T$. For a fixed set of valid observations, neither a forecast regressor
+value nor a forecast response changes these training parameters. A zero or
+unavailable scale is diagnosed. Automatically generated dependent-variable
+lags and the constant are not transformed. This retains the historical
+scope of the preprocessing option. It does not imply that actual future
+values of externally supplied regressors are known at a forecast origin;
+the user remains responsible for specifying valid forecast information.
+
+The bundle fields \texttt{data\_trans\_stats} (columns Center and Scale,
+rows named by original regressors), \texttt{data\_trans\_names}
+(transformed names), and \texttt{data\_trans\_nobs} record the preprocessing
+parameters when the option is active. The transformation regression tests
+compare the package with independently transformed data and verify
+invariance of posterior results to changes confined to the holdout.
+
+\subsection{UK M1: why does the preferred model become larger?}
+\label{sec:ukm1_migration}
+
+The UK M1 example uses a twenty-dimensional candidate pool and
+reserves the final sixteen quarterly observations for forecasting.
+The prior over the $2^{20}-1=1{,}048{,}575$ nonempty masks is uniform
+(the binomial prior with expected size ten). BACE 3.x generated the
+lagged dependent-variable series separately for each fitted mask,
+so the effective sample began later for masks with longer dependent-variable
+lags. The penalty used $N=86$ independently of the actual number of
+observations. The old four-regressor winner, with
+\texttt{m\_1}, \texttt{p}, \texttt{y\_1} and \texttt{Rn}, used 85
+observations. The 4.0 procedure uses observations 5--86 for every mask,
+i.e. 82 observations, and the same $N=82$ in the HBIC penalty.
+
+For explanatory model $M_r$ with $k_r$ coefficients the implemented
+HBIC is
+\[
+    \mathrm{HBIC}_r=-2\ell_r+k_r\ln\left(\frac{N}{2\pi}\right).
+\]
+For illustration, Table~\ref{tab:ukm1_common_scores} compares the old
+winner and the most frequently visited seven-regressor mask of the
+new MC$^3$ run, with independent OLS fits. Scores within the first
+and subsequent rows should not be directly compared across samples.
+\begin{table}[htbp]
+    \centering
+    \caption{UK M1: effect of a common likelihood sample.}
+    \label{tab:ukm1_common_scores}
+    \begin{tabular}{lrrr}\hline\hline
+        Specification & Actual $N$ & Penalty $N$ & HBIC\\\hline
+        Old four-regressor winner & 85 & 86 & $-477.140427$\\
+        Old winner, common sample & 82 & 82 & $-457.724252$\\
+        New seven-regressor mask & 82 & 82 & $-461.828090$\\\hline
+    \end{tabular}
+\end{table}
+
+The development test \texttt{tests/ukm1\_enumeration.cpp} independently
+enumerates all admissible masks using OLS cross-products, without BACE
+or libgretl. Table~\ref{tab:ukm1_exhaustive} distinguishes empirically
+most frequently visited masks from analytically highest-weight masks.
+The uniform prior means that the latter minimize HBIC. The legacy
+mixed-sample score is calculated solely to identify the source of the
+historical result, not as a valid posterior over a common data vector.
+The common-86 comparison uses the pre-sample lags supplied in the data
+file and is an independent sensitivity analysis, not the current
+automatic lag-construction path.
+
+\begin{table}[htbp]
+    \centering
+    \caption{UK M1: posterior mean size under exhaustive enumeration and MC$^3$.}
+    \label{tab:ukm1_exhaustive}
+    \begin{tabular}{lrr}\hline\hline
+        Target & Exhaustive & MC$^3$ (500,000)\\\hline
+        Legacy mixed sample & 7.710229 & 7.721076\\
+        Common sample (82) & 10.272216 & 10.272816\\
+        Common sample (86, supplied lags) & 10.156309 & --\\\hline
+    \end{tabular}
+\end{table}
+
+The small differences between enumeration and MC$^3$ are consistent
+with simulation error. The substantially larger model size is attributable
+to correction of the target, not a defect in the new transition kernel.
+The analytical optimum on the common sample of 82 observations contains
+eight regressors and has HBIC $-462.060176$. A sparse model can still
+be favoured using a smaller prior model size or a different evidence
+approximation, but not by comparing likelihoods across incompatible
+samples.
+
+\subsection{Reproducibility checklist}
+
+Rerun previously published analyses when the corrections above apply,
+preserving both old and new results. Report the package and gretl
+versions, estimation sample, candidate space, prior, evidence
+approximation, seed, burn-in and failure policy. Compare analytical
+and numerical model weights where possible; correlation alone is
+not proof of convergence. For a build from source, use
+\texttt{make test} and, optionally, \texttt{make test-ukm1} (the latter
+requires a C++17 compiler and adds the 500,000-iteration BACE run).
+The bundled examples' historical outputs and figures must not be
+presented as newly computed results until regenerated on the release
+build.

@@ -34,6 +34,8 @@ include src/BACE_calibrate_prior.inp
 include src/BACE_fit_failure.inp
 include src/BACE_draw_initial_mask.inp
 include src/BACE_reduced_initial_mask.inp
+include src/BACE_transform_data.inp
+include src/BACE_contingency.inp
 # public functions
 include src/BACE_Plot.inp
 include src/BACE_Print.inp
