@@ -61,9 +61,10 @@ def main():
     if args.ukm1:
         print('All UK M1 reference tests passed.', flush=True)
         return 0
-    result = subprocess.run([sys.executable,'test_changelog.py'], cwd=root)
-    if result.returncode:
-        return result.returncode
+    for script in ('test_changelog.py', 'test_release_tools.py'):
+        result = subprocess.run([sys.executable, script], cwd=root)
+        if result.returncode:
+            return result.returncode
     print('All BACE source-tree regression tests passed.', flush=True)
     return 0
 

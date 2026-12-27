@@ -19,13 +19,20 @@ $(PKG).gfn: pkg.inp library_BACE.inp $(PKG).spec $(wildcard src/*.inp)
 $(PKG).zip: $(PKG).gfn pdfdoc
 	echo makepkg $(PKG).zip | $(GRETLCLI) -t -
 
-.PHONY : pdfdoc test test-ukm1 clean distclean
+.PHONY : pdfdoc test test-ukm1 release-examples release-check clean distclean
 
 test:
 	python3 tests/run_regressions.py --gretl "$(GRETLCLI)"
 
 test-ukm1:
 	python3 tests/run_regressions.py --gretl "$(GRETLCLI)" --ukm1
+
+release-examples: $(PKG).gfn
+	python3 tests/regenerate_examples.py --gretl "$(GRETLCLI)"
+
+release-check:
+	python3 tests/regenerate_examples.py --verify
+	python3 tests/run_package_smoke.py --gretl "$(GRETLCLI)"
 
 pdfdoc:
 	@$(MAKE) -C doc

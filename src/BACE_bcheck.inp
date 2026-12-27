@@ -56,9 +56,9 @@ function string BACE_bcheck (bundle UserOpts,
     Overloadable["data_trans"] = _(none=0, centering=1, standardizing=2, standarizing=2, valid=tolower(flatten(DataTransTypes, separator)))
     Overloadable["model_type"] = _(linear=1, logit=2, probit=3, poisson=4, tobit=5, intreg=6, mlogit=7, valid=tolower(flatten(ModelTypes, separator)))
 
-    # temporal workoround for 'theta' instead of 'psi'
+    # Deprecated alias retained for old scripts
     if inbundle(UserOpts, "theta")
-        printf "\n*** Note: The 'theta' parameter has been renamed to 'psi' and will be removed in version 3.2. ***\n"
+        printf "\n*** Note: The 'theta' parameter is deprecated; use 'psi' instead. ***\n"
         UserOpts["psi"] = UserOpts["theta"]
         delete UserOpts["theta"]
     endif

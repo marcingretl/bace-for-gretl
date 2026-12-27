@@ -23,9 +23,7 @@ smpl depvar == 4 --restrict --replace
 lo = bidh
 
 /*
-   Re-establish the full sample range and run two variants
-   of interval regression; a likelihood-ratio test is also
-   computed.
+   Re-establish the full sample range for interval regression.
 */
 smpl full
 
@@ -39,5 +37,6 @@ list X = 1 2 9 10 11
 #	BACE 																#
 #########################################################################
 set stopwatch
-BACE(Y, X, _(model_type="intreg"))
+bundle res = BACE(Y, X, _(model_type="intreg"))
+assert(res.mc3_completed)
 printf "Total execution time: %.2f sec.\n", $stopwatch

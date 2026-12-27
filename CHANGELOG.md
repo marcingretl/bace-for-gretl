@@ -3,7 +3,7 @@
 All notable changes after version 3.21 will be documented here.
 For versions 1.0–3.21, see [ChangeLog.txt](ChangeLog.txt).
 
-## [Unreleased]
+## [4.0] - 2026-12-27
 
 ### Fixed
 
@@ -118,6 +118,10 @@ For versions 1.0–3.21, see [ChangeLog.txt](ChangeLog.txt).
 - Remove obsolete private sampler state, unused declarations and the
   superseded truncated-prior helper. Keep all existing result-bundle
   fields and the chain unchanged for identical seeds and settings.
+
+- Automate reproducible full example runs, manual figures and output
+  excerpts; verify reference fingerprints and the actual release archive.
+- Retain the deprecated theta alias with an updated warning.
 
 ### Tests
 

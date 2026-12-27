@@ -6,7 +6,7 @@ DOCDIR = $(topsrc)/addons/$(PKG)/doc
 
 PYTHON ?= python3
 CHANGELOG_FLAGS ?=
-SRCS = $(PKG).bib $(filter-out changelog.tex,$(wildcard *.tex)) changelog.tex
+SRCS = $(PKG).bib $(filter-out changelog.tex,$(wildcard *.tex)) changelog.tex $(wildcard PNG/*.png) ../examples/BACE_sample.txt
 
 .PHONY: FORCE
 .DEFAULT_GOAL := $(PKG).pdf

@@ -1,129 +1,146 @@
 gretl version 2026e-git
-Current session: 2026-12-10 09:12
-
-BACE 3.21, 2026-12-10 (Marcin Błażejowski, Jacek Kwiatkowski)
+Copyright Ramu Ramanathan, Allin Cottrell and Riccardo "Jack" Lucchetti
+This is free software with ABSOLUTELY NO WARRANTY
+Current session: 2026-12-27 07:26
+? run tobit.inp
+ /tmp/bace-release-1t_kitsc/tobit/tobit.inp
+BACE 4.0-svn, 2026-12-27 (Marcin Błażejowski, Jacek Kwiatkowski)
 
 BACE setup:           done!
 MC3 setup:            done!
-MC3 overall progress: [#########################] 100.0%
-Collecting results:
-           averaging: [#########################] 100.0%
-                      done!
+MC3:                  done!
+Collecting results:   done!
 Summarizing:          done!
 ----------------------------------
 Model type: tobit
 Execution mode: lean
-   left bound: 0.000000
-   right bound: 800.000000
+   left bound: 0,000000
+   right bound: 800,000000
 Constant type: Always
 Prior: Binomial
-Prior average model size: 2.000000
-Significance level for the initial model: 0.600000
+Prior average model size: 2,000000
+Significance level for the initial model: 0,600000
+Initial model method: reduced; size: 4; candidates: 1; fits: 1
 Bayesian information criterion used: HBIC
 Data transformation: none
 Total number of iterations: 10000
+   Lazy self-proposals: 2029
+   Inadmissible empty proposals: 0
+   Accepted moves: 1051
+   Metropolis-Hastings rejections: 6920
+   Failed-fit proposals: 0 (0 after burn-in)
+   Fit error policy: abort; distinct failed specifications: 0
+   Retained states: 9000
 Number of burn-in draws: 1000
 Total number of possible models: 16
-Number of models visited: 12
-Number of models accepted: 4
+Number of distinct successfully fitted models: 12
+Number of distinct states after burn-in: 4
+Common estimation observations: 200
 
 ----------------------------------
 The initial model: tobit, dependent variable: apt
 
                    coefficient   std. error     z      p-value 
   -------------------------------------------------------------
-  const             209.566      32.7720       6.395   1.61e-10 ***
-  read                2.69794     0.618806     4.360   1.30e-05 ***
-  math                5.91448     0.709815     8.332   7.92e-17 ***
-  proggeneral       -12.7148     12.4065      -1.025   0.3054  
-  progvocational    -46.1439     13.7242      -3.362   0.0008   ***
+  const             209,566      32,7720       6,395   1,61e-10 ***
+  read                2,69794     0,618806     4,360   1,30e-05 ***
+  math                5,91448     0,709815     8,332   7,92e-17 ***
+  proggeneral       -12,7148     12,4065      -1,025   0,3054  
+  progvocational    -46,1439     13,7242      -3,362   0,0008   ***
 
-Left-censored observations: 0 (apt <= 0.000000)
-Right-censored observations: 17 (apt >= 800.000000)
+Left-censored observations: 0 (apt <= 0,000000)
+Right-censored observations: 17 (apt >= 800,000000)
 
 Test for normality of residual -
   Null hypothesis: error is normally distributed
-  Test statistic: Chi-square(2) = 3.475319
-  with p-value = 0.175932
+  Test statistic: Chi-square(2) = 3,475319
+  with p-value = 0,175932
 ----------------------------------
 
 Prior:
-	average model size: 2.000000
-	standard deviation: 1.000000
+	average model size: 2,000000
+	standard deviation: 1,000000
 Posterior:
-	average model size: 3.206667
-	standard deviation: 0.455290
+	average model size: 3,206667
+	standard deviation: 0,455290
 
 ----------------------------------
 
 Posterior moments (unconditional and conditional on inclusion):
                            PIP           Mean       Std.Dev.      Cond.Mean  Cond.Std.Dev.
-         const        1.000000     209.572102      33.800141     209.572102      33.800141
-          math        1.000000       5.825142       0.709155       5.825142       0.709155
-          read        1.000000       2.657225       0.620248       2.657225       0.620248
-progvocational        0.971333     -39.462534      14.209225     -40.627180      12.670614
-   proggeneral        0.235333      -2.842961       8.083655     -12.080569      12.887065
+         const        1,000000     209,572102      33,800141     209,572102      33,800141
+          math        1,000000       5,825142       0,709155       5,825142       0,709155
+          read        1,000000       2,657225       0,620248       2,657225       0,620248
+progvocational        0,971333     -39,462534      14,209225     -40,627180      12,670614
+   proggeneral        0,235333      -2,842961       8,083655     -12,080569      12,887065
 
 ----------------------------------
 
 Posterior probability of models:
-Best 1	 models account for 0.7430 of mass
-Best 2	 models account for 0.9713 of mass
-Best 3	 models account for 0.9930 of mass
-Best 4	 models account for 1.0000 of mass
+Best 1	 models account for 0,7430 of mass
+Best 2	 models account for 0,9713 of mass
+Best 3	 models account for 0,9930 of mass
+Best 4	 models account for 1,0000 of mass
 
 Best models ranking:
-Model 1:	0.743000
-Model 2:	0.228333
-Model 3:	0.021667
-Model 4:	0.007000
-Total probability of the models in ranking (numerical): 1.000000
+Model 1:	0,743000
+Model 2:	0,228333
+Model 3:	0,021667
+Model 4:	0,007000
+Total probability of the models in ranking (numerical): 1,000000
 
 Correlation coefficients between analytical and numerical probabilities:
-  All models occurring after burn-in: 0.999962
-  Models in ranking: 0.999962
+  All models occurring after burn-in: 0,999962
+  Models in ranking: 0,999962
+
 
 Best specifications (MLE estimates for tobit model):
 ----------------------------------
 
-Model 1: HBIC: 2097.014165, posterior probability: 0.743000
+Model 1: HBIC: 2097,014165, posterior probability: 0,743000
                    coefficient   std. error     z      p-value 
   -------------------------------------------------------------
-  const             211.451      32.8161       6.444   1.17e-10 ***
-  read                2.63644     0.617915     4.267   1.98e-05 ***
-  math                5.77919     0.699242     8.265   1.40e-16 ***
-  progvocational    -38.9318     11.8225      -3.293   0.0010   ***
+  const             211,451      32,8161       6,444   1,17e-10 ***
+  read                2,63644     0,617915     4,267   1,98e-05 ***
+  math                5,77919     0,699242     8,265   1,40e-16 ***
+  progvocational    -38,9318     11,8225      -3,293   0,0010   ***
+
 
 ----------------------------------
 
-Model 2: HBIC: 2099.427948, posterior probability: 0.228333
+Model 2: HBIC: 2099,427948, posterior probability: 0,228333
                    coefficient   std. error     z      p-value 
   -------------------------------------------------------------
-  const             209.566      32.7720       6.395   1.61e-10 ***
-  read                2.69794     0.618806     4.360   1.30e-05 ***
-  math                5.91448     0.709815     8.332   7.92e-17 ***
-  proggeneral       -12.7148     12.4065      -1.025   0.3054  
-  progvocational    -46.1439     13.7242      -3.362   0.0008   ***
+  const             209,566      32,7720       6,395   1,61e-10 ***
+  read                2,69794     0,618806     4,360   1,30e-05 ***
+  math                5,91448     0,709815     8,332   7,92e-17 ***
+  proggeneral       -12,7148     12,4065      -1,025   0,3054  
+  progvocational    -46,1439     13,7242      -3,362   0,0008   ***
+
 
 ----------------------------------
 
-Model 3: HBIC: 2104.024489, posterior probability: 0.021667
+Model 3: HBIC: 2104,024489, posterior probability: 0,021667
              coefficient   std. error     z     p-value 
   ------------------------------------------------------
-  const       159.004      29.9037      5.317   1.05e-07 ***
-  read          2.88961     0.632946    4.565   4.99e-06 ***
-  math          6.34441     0.703059    9.024   1.81e-19 ***
+  const       159,004      29,9037      5,317   1,05e-07 ***
+  read          2,88961     0,632946    4,565   4,99e-06 ***
+  math          6,34441     0,703059    9,024   1,81e-19 ***
+
 
 ----------------------------------
 
-Model 4: HBIC: 2106.876767, posterior probability: 0.007000
+Model 4: HBIC: 2106,876767, posterior probability: 0,007000
                 coefficient   std. error     z      p-value 
   ----------------------------------------------------------
-  const          166.896      31.4783      5.302    1.15e-07 ***
-  read             2.81658     0.638704    4.410    1.03e-05 ***
-  math             6.18078     0.731701    8.447    2.99e-17 ***
-  proggeneral      8.60624    11.0244      0.7807   0.4350  
+  const          166,896      31,4783      5,302    1,15e-07 ***
+  read             2,81658     0,638704    4,410    1,03e-05 ***
+  math             6,18078     0,731701    8,447    2,99e-17 ***
+  proggeneral      8,60624    11,0244      0,7807   0,4350  
 
 ----------------------------------
 
-Total execution time: 0.53 sec.
+
+Total execution time: 0,07 sec.
+BACE_RELEASE_RESULT|Tobit|10000|4|0.999962|0.999962|3.206667|0.455290
+BACE_RELEASE_COMPLETE

@@ -1,5 +1,5 @@
 #######################################################
-#   https://sourceforge.net/projects/bma-for-gretl/   #
+#   https://sourceforge.net/projects/bace-for-gretl/   #
 #######################################################
 
 # Usage:
@@ -8,9 +8,8 @@ open greene9_1.gdt
 include BACE.gfn
 
 /*
-   This example replicates the results of 'BACE_sample.inp'
-   but with the use of a "custom" model prior, i.e., setting
-   individual Prior Inclusion Probabilities.
+   Linear regression with a custom model prior, using
+   individual prior inclusion probabilities.
 */
 
 # We set the seed in order to exact reproduction of results
@@ -21,7 +20,8 @@ list greene = capital labor nfirm
 matrix prIP = { 0.5 ; 0.5 ; 0.5 }
 rnameset(prIP, greene)
 
-results_b = BACE(valadd, greene, _(model_prior=3, psi=prIP, do_plot=1, do_joint=7))
+bundle results_b = BACE(valadd, greene, _(model_prior=3, psi=prIP, do_plot=0, do_joint=7))
+assert(results_b.mc3_completed)
 
 # An equivalent call where we set tha sampe 0.5 value for all variables.
 #results_b = BACE(valadd, greene, _(model_prior=3, psi=0.5, do_plot=1, do_joint=7))

@@ -432,8 +432,7 @@ the \pkg{BACE} package is through its GUI interface. Assuming
 that the package is already installed, to access the GUI,
 one should navigate to File $\rightarrow$ Function packages
 $\rightarrow$ On local machine, and select \pkg{BACE}.
-Figure~\ref{fig:Main window for BACE}
-shows the \pkg{BACE} 3.21 GUI window. The \texttt{Execution mode}
+The \texttt{Execution mode}
 control defaults to \texttt{lean}; the model prior defaults to Binomial.
 
 The \cmd{BACE\_GUI()} function is a wrapper for the
@@ -463,12 +462,13 @@ function bundle BACE_GUI (
  int mode[0:1:1] "Execution mode" {"fast", "lean"})
 \end{lstlisting}
 
+\IfFileExists{PNG/BACE_main_window_4.0.png}{%
 \begin{figure}[h!]
-	\centering
-	\includegraphics[width=0.7\columnwidth, keepaspectratio]{PNG/BACE_main_window}
-	\caption{The \pkg{BACE} 3.21 GUI window interface (before the legacy IBIC option was added).} 
-	\label{fig:Main window for BACE}
-\end{figure}
+    \centering
+    \includegraphics[width=0.7\columnwidth,keepaspectratio]{PNG/BACE_main_window_4.0}
+    \caption{The \pkg{BACE} 4.0 GUI window.}
+    \label{fig:Main window for BACE}
+\end{figure}}{}
 
 Please note that, since \cmd{BACE\_GUI()} is designed to be
 a wrapper to \cmd{BACE()}, it does not offer an option

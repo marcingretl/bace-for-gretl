@@ -4,7 +4,8 @@
 
 BACE combines classical parameter estimation (OLS or maximum likelihood) with approximations to Bayesian model probabilities. This makes it possible to account for **model uncertainty** without having to estimate a separate full Bayesian model for every candidate specification.
 
-**Current release:** 3.21  
+**Version:** 4.0  
+**Minimum gretl version:** 2026a  
 **Authors:** Marcin Błażejowski and Jacek Kwiatkowski  
 **Official project:** [SourceForge](https://sourceforge.net/projects/bace-for-gretl/)  
 **Documentation:** [BACE manual (PDF)](https://gretl.sourceforge.net/current_fnfiles/unzipped/BACE.pdf)
@@ -89,7 +90,7 @@ Use `mode="fast"` to cache predictions during MC³ instead, trading higher
 memory use for potentially shorter execution time. Both modes use the
 same posterior weights and model-averaging procedure.
 
-In the development version, each MC³ iteration records one state, including
+In BACE 4.0, each MC³ iteration records one state, including
 self-transitions and rejected proposals. The default
 `fit_error_policy="abort"` stops if a candidate cannot be estimated or scored.
 Scripts may explicitly choose `"exclude_separation"` (only certified
@@ -106,7 +107,7 @@ matrix. Earlier BACE versions used the full information matrix together with
 an explicit sample-size penalty. Use `bic_type="ibic_legacy"` (5) to reproduce
 that calculation. The default HBIC (2) and the EBIC identifier (4) are unchanged.
 
-**Posterior moments (development version):** BACE averages standard
+**Posterior moments:** BACE averages standard
 errors using centered, scaled mixtures rather than differences of raw
 second moments. Binary and ordered logit retain the ordinary
 `oddsratios` matrix and also return `log_oddsratios` (log of the posterior
@@ -150,7 +151,8 @@ See the migration appendix in `doc/Migration.tex` for posterior-target
 changes, common-sample estimation, preprocessing, odds-ratio diagnostics
 and the independent UK M1 reference. Preserve BACE 3.x and the original
 inputs for archival reproduction; rerun affected analyses with the
-new package. The old example outputs are historical until regenerated.
+new package. Regenerate the reference outputs and manual figures on the
+release runtime using the procedure below.
 
 ## Development validation
 
@@ -176,6 +178,31 @@ against the exact common-sample posterior. It requires a C++17 compiler
 ```sh
 make test-ukm1 GRETLCLI="$(command -v gretlcli)"
 ```
+
+## Release preparation
+
+From a clean source tree, with the supported gretl runtime and gnuplot
+available:
+
+```sh
+make test GRETLCLI="$(command -v gretlcli)"
+make release-examples GRETLCLI="$(command -v gretlcli)"
+make GRETLCLI="$(command -v gretlcli)"
+make release-check GRETLCLI="$(command -v gretlcli)"
+```
+
+The example target runs all eight scripts with their full replication
+counts, including the 3-million-draw FLS example.
+It updates the reference text files, NELS and UK M1 figures, custom-prior
+figures, and generated LaTeX table/excerpts only after all runs and
+required images pass. The manifest records the gretl runtime, model
+counts, correlations, and SHA-256 fingerprints of the package, example
+inputs and generated outputs. The release check compares these with
+the ZIP contents and runs the actual GFN API smoke test.
+
+Before submission, follow the interactive GUI and visual review checklist
+in [tests/RELEASE.md](tests/RELEASE.md). Do not publish until both those
+checks and the automated checks pass.
 
 ## Reference
 

@@ -1,7 +1,7 @@
 \section{Migration from BACE 3.x to BACE 4.0}
 \label{sec:migration4}
 
-The 4.0 development series retains the public \texttt{BACE},
+Version 4.0 retains the public \texttt{BACE},
 \texttt{BACE\_Print} and \texttt{BACE\_Plot} entry points and the
 existing option names wherever possible. However, the computational
 semantics are not identical to those of 3.x. In particular, identical
@@ -180,6 +180,6 @@ and numerical model weights where possible; correlation alone is
 not proof of convergence. For a build from source, use
 \texttt{make test} and, optionally, \texttt{make test-ukm1} (the latter
 requires a C++17 compiler and adds the 500,000-iteration BACE run).
-The bundled examples' historical outputs and figures must not be
-presented as newly computed results until regenerated on the release
-build.
+The reference outputs and manual figures are regenerated from the
+release build with \texttt{make release-examples}. Older results remain
+available from the versioned 3.x sources.

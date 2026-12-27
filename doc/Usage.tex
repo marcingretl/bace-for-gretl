@@ -1,3 +1,14 @@
+\IfFileExists{Example_output.tex}{\input{Example_output}}{}
+\providecommand{\BACEExampleSettings}{\textit{Reference output pending regeneration.}}
+\providecommand{\BACEExampleInitial}{\textit{Reference output pending regeneration.}}
+\providecommand{\BACEExampleSize}{\textit{Reference output pending regeneration.}}
+\providecommand{\BACEExampleMoments}{\textit{Reference output pending regeneration.}}
+\providecommand{\BACEExampleCuts}{\textit{Reference output pending regeneration.}}
+\providecommand{\BACEExampleAME}{\textit{Reference output pending regeneration.}}
+\providecommand{\BACEExampleCDF}{\textit{Reference output pending regeneration.}}
+\providecommand{\BACEExampleRanking}{\textit{Reference output pending regeneration.}}
+\providecommand{\BACEExampleContingency}{\textit{Reference output pending regeneration.}}
+\providecommand{\BACEExampleBest}{\textit{Reference output pending regeneration.}}
 \section{Usage of the \pkg{BACE} package}\label{sec:usage_of_the_BACE package}
 The main interface to the \pkg{BACE} package
 is \cmd{BACE()} function described in \ref{sec:BACE()}.
@@ -232,22 +243,8 @@ summary of the \pkg{BACE} settings, along with basic
 information about the results of the Monte Carlo experiment.
 This information includes the number of visited and accepted
 models. The first part of the printed results is as follows:
-\begin{CodeChunk}\begin{CodeOutput}
-Model type: ordered probit
-Execution mode: lean
-Constant type: Never (with cut points)
-Prior: Binomial
-Prior average model size: 6.500000
-Significance level for the initial model: 0.600000
-Bayesian information criterion used: HBIC
-Data transformation: none
-Total number of iterations: 10000
-Number of burn-in draws: 1000
-Total number of possible models: 8192
-Number of models visited: 106
-Number of models accepted: 12
-\end{CodeOutput}
-\end{CodeChunk}
+\BACEExampleSettings
+
 The results printed above are fairly self-explanatory,
 but a few additional comments should be added:
 \begin{itemize}
@@ -273,8 +270,7 @@ but a few additional comments should be added:
     current model. If a failure policy explicitly excludes specifications,
     the output warns that the computational support is restricted.
     See Section~\ref{sec:fit_error_policy}.
-    The numerical example above was generated before these additional
-    diagnostics were introduced.
+    The regenerated NELS output includes these additional diagnostics.
     \item If \pkg{BACE}  encounters missing values in a dataset,
 		a line \texttt{Original number of observations (with missing)}
 		is printed at the bottom of the summary.
@@ -282,27 +278,8 @@ but a few additional comments should be added:
 If \texttt{verbosity} option is set to 2, the results of the
 initial model estimation  are printed. For the NELS example,
 the initial model looks as follows:
-\begin{CodeChunk}\begin{CodeOutput}
-The initial model: ordered probit, dependent variable: psechoice
+\BACEExampleInitial
 
-           coefficient   std. error       z       p-value 
-----------------------------------------------------------
-hscath      0.348616     0.0664749       5.244   1.57e-07  ***
-hsrural    -0.187616     0.0352010      -5.330   9.83e-08  ***
-grades     -0.229958     0.00825797    -27.85    1.18e-170 ***
-faminc      0.00782622   0.000519981    15.05    3.40e-51  ***
-famsiz     -0.0510152    0.0120154      -4.246   2.18e-05  ***
-parsome     0.323895     0.0401926       8.059   7.72e-16  ***
-parcoll     0.684446     0.0487883      14.03    1.04e-44  ***
-asian       0.102519     0.0623080       1.645   0.0999    *
-hispan      0.153188     0.0545346       2.809   0.0050    ***
-black       0.261885     0.0575335       4.552   5.32e-06  ***
-grants      0.792064     0.0403978      19.61    1.36e-85  ***
-loans       1.09411      0.0524522      20.86    1.26e-96  ***
-cut1       -1.67948      0.0921333     -18.23    3.05e-74  ***
-cut2       -0.523737     0.0902469      -5.803   6.50e-09  ***
-\end{CodeOutput}
-\end{CodeChunk}
 
 The output contains typical information regarding model
 estimates, including coefficient estimates, standard errors
@@ -328,15 +305,8 @@ extended with additional information:
 One of the first pieces of information displayed about
 posterior results is prior and posterior model size
 distributions, for NELS example that will be:
-\begin{CodeChunk}\begin{CodeOutput}
-Prior:
-	average model size: 6.500000
-	standard deviation: 1.802776
-Posterior:
-	average model size: 10.669444
-	standard deviation: 0.616946
-\end{CodeOutput}
-\end{CodeChunk}
+\BACEExampleSize
+
 
 For the custom prior, the same two prior moments are reported,
 using the Poisson-binomial model size distribution described
@@ -352,24 +322,8 @@ the user and the model prior implicitly included in EBIC
 The next step displays the basic characteristics associated
 with evaluating the parameters and related variables in the
 model averaging approach.
-\begin{CodeChunk}\begin{CodeOutput}
-  Posterior moments (unconditional and conditional on inclusion):
-                 PIP        Mean     Std.Dev.    Cond.Mean Cond.Std.Dev.
- loans      1.000000    1.089940    0.052477      1.089940     0.052477
-grants      1.000000    0.795618    0.040526      0.795618     0.040526
-parcoll     1.000000    0.690291    0.048639      0.690291     0.048639
-parsome     1.000000    0.325907    0.040200      0.325907     0.040200
-faminc      1.000000    0.007751    0.000521      0.007751     0.000521
-grades      1.000000   -0.229805    0.008307     -0.229805     0.008307
-hsrural     1.000000   -0.199081    0.035075     -0.199081     0.035075
-hscath      1.000000    0.341645    0.066409      0.341645     0.066409
-black       0.997444    0.244174    0.059340      0.244799     0.058113
-famsiz      0.997000   -0.047954    0.012243     -0.048099     0.011975
-hispan      0.563000    0.080988    0.082168      0.143852     0.054306
-asian       0.078222    0.007461    0.031069      0.095381     0.062885
-female      0.033778   -0.000252    0.006072     -0.007455     0.032215
-\end{CodeOutput}
-\end{CodeChunk}
+\BACEExampleMoments
+
 The main output of \pkg{BACE}  includes typical model averaging
 metrics: \texttt{PIP} (Posterior Inclusion Probabilities),
 \texttt{Mean} and \texttt{Std.Dev.} (the average of the posterior
@@ -385,13 +339,8 @@ cut points are used to measure the effects of the
 regressors on the dependent variable. In the \pkg{BACE}
 approach, we have their average estimates based on
 the models occurring after burn-in.
-\begin{CodeChunk}
-\begin{CodeOutput}
-                Mean       Std.Dev.
-cut1       -1.685922       0.092787
-cut2       -0.530911       0.090890
-\end{CodeOutput}
-\end{CodeChunk}
+\BACEExampleCuts
+
 
 
 % BACE 3.2: example output for posterior ORs and category-specific AMEs.
@@ -416,8 +365,8 @@ underflow, overflow, exact zero SD and unavailable log moments.
 The following excerpt comes from a separate ordered logit
 example with three candidate regressors, \texttt{pared},
 \texttt{public} and \texttt{gpa}, and three observed outcome
-categories. The displayed figures are from an actual \pkg{BACE}
-run, not from the NELS example above.
+categories. The displayed figures are from an actual historical \pkg{BACE} 3.x
+run, not from the NELS example above or a new 4.0 run.
 \begin{CodeChunk}\begin{CodeOutput}
 Posterior odds ratios:
                    PIP     odds ratio       Std.Dev.
@@ -447,14 +396,9 @@ significance. Each row of category-specific AMEs sums to
 zero, apart from rounding error.
 
 The distributed NELS ordered-probit example also reports category-specific
-AMEs. The following two rows are taken from its version 3.21 output:
-\begin{CodeChunk}\begin{CodeOutput}
-Posterior average marginal effects (model averaged):
-            PIP       P(Y=1)       P(Y=2)       P(Y=3)
-loans*  1.000000    -0.172600    -0.121357     0.293957
-grades  1.000000     0.046270     0.012288    -0.058557
-\end{CodeOutput}
-\end{CodeChunk}
+AMEs. The category-specific table is available in the reference output:
+\BACEExampleAME
+
 The binary-logit example \texttt{logit.inp} provides a further
 reproducible illustration, with ORs, AMEs and two model-prior settings.
 
@@ -472,34 +416,14 @@ labels, rather than inserting absent categories.
 
 Next, we print a CDF-like table showing the
 probabilities associated with the models.
-\begin{CodeChunk}\begin{CodeOutput}
-Posterior probability of models:
-Best 5   models account for 0.9746 of mass
-Best 6   models account for 0.9877 of mass
-Best 7   models account for 0.9929 of mass
-Best 8   models account for 0.9953 of mass
-Best 9   models account for 0.9972 of mass
-Best 12  models account for 1.0000 of mass
-\end{CodeOutput}
-\end{CodeChunk}
+\BACEExampleCDF
+
 
 We also print the rankings of the models, along with\label{top_ranked_models}
 probability correlation diagnostics. The ranking part of the
-NELS example in version 3.21 is shown below:
-\begin{CodeChunk}\begin{CodeOutput}
-Best models ranking:
-Model 1:	0.496889
-Model 2:	0.392333
-Model 3:	0.045000
-Model 4:	0.026444
-Model 5:	0.013889
-Total probability of the models in ranking (numerical): 0.974556
+NELS example can be inspected in the reference output:
+\BACEExampleRanking
 
-Correlation coefficients between analytical and numerical probabilities:
-  All models occurring after burn-in: 0.992021
-  Models in ranking: 0.988213
-\end{CodeOutput}
-\end{CodeChunk}
 
 We return the importance of the "best models" in relation
 to the entire model space by ranking them based on MCMC
@@ -534,17 +458,8 @@ themselves establish convergence or exploration of the entire
 model space. The analytical weights are based on the
 approximations \ref{eq: BIC}--\ref{eq: EBIC}.
 \\
-\begin{CodeChunk}\begin{CodeOutput}
-Contingency table (actual in rows, predicted in columns):
-             1         2         3
+\BACEExampleContingency
 
-1          896       376       123
-2          376       610       815
-3          128       500      2825
-
-Number of cases 'correctly predicted' = 4331 (accuracy 65.1%)
-\end{CodeOutput}
-\end{CodeChunk}
 
 For a logit and probit models, we also obtain the so-called
 contingency matrix, or more specifically, its variant -- the
@@ -556,48 +471,15 @@ evaluate the accuracy of our model's prediction of
 calculate all combinations of predicted and actual values
 using the post-burn-in sampling frequencies. 
 
-The following joint probability and jointness excerpts illustrate the
-NELS analysis with \lstinline!do_joint="myq"! explicitly enabled.
-The distributed \texttt{BACE\_sample.inp} uses the default
-\lstinline!do_joint=0!, so its accompanying output omits these tables.
+The distributed \texttt{BACE\_sample.inp} explicitly selects
+\lstinline!do_joint="myq"!, so its reference output includes both
+joint inclusion probabilities and jointness statistics.
 
-\begin{CodeChunk}\begin{CodeOutput}
-Posterior joint probability of variables:
-             hscath       hsrural        grades        faminc
-hscath     0.000000      1.000000      1.000000      1.000000     ...
-hsrural    1.000000      0.000000      1.000000      1.000000     ...
-grades     1.000000      1.000000      0.000000      1.000000     ...
-faminc     1.000000      1.000000      1.000000      0.000000     ...
-famsiz     0.997000      0.997000      0.997000      0.997000     ...
-parsome    1.000000      1.000000      1.000000      1.000000     ...
-parcoll    1.000000      1.000000      1.000000      1.000000     ...
-female     0.033778      0.033778      0.033778      0.033778     ...
-asian      0.078222      0.078222      0.078222      0.078222     ...
-hispan     0.563000      0.563000      0.563000      0.563000     ...
-black      0.997444      0.997444      0.997444      0.997444     ...
-grants     1.000000      1.000000      1.000000      1.000000     ...
-loans      1.000000      1.000000      1.000000      1.000000     ...
-\end{CodeOutput}
-\end{CodeChunk}
+The full matrix is available in \texttt{BACE\_sample.txt}.
 
-\begin{CodeChunk}\begin{CodeOutput}
-Jointness statistics (Modified Yule's Q Measure (MYQ)):
-             hscath       hsrural        grades        faminc
-hscath          nan      1.000000      1.000000      1.000000     ...
-hsrural    1.000000           nan      1.000000      1.000000     ...
-grades     1.000000      1.000000           nan      1.000000     ...
-faminc     1.000000      1.000000      1.000000           nan     ...
-famsiz     0.994000      0.994000      0.994000      0.994000     ...
-parsome    1.000000      1.000000      1.000000      1.000000     ...
-parcoll    1.000000      1.000000      1.000000      1.000000     ...
-female    -0.932444     -0.932444     -0.932444     -0.932444     ...
-asian     -0.843556     -0.843556     -0.843556     -0.843556     ...
-hispan     0.126000      0.126000      0.126000      0.126000     ...
-black      0.994889      0.994889      0.994889      0.994889     ...
-grants     1.000000      1.000000      1.000000      1.000000     ...
-loans      1.000000      1.000000      1.000000      1.000000     ...
-\end{CodeOutput}
-\end{CodeChunk}
+
+The full matrix is available in \texttt{BACE\_sample.txt}.
+
 
 
 In the binary dependent variable models, by default, we use a
@@ -615,28 +497,8 @@ estimated posterior probability of each ranked model.
 Note that in case of a multinomial \gretlcmd{logit},
 the output of model estimates is multiplied as many times
 as the number of cases of dependent variable minus 1.
-\begin{CodeChunk}\begin{CodeOutput}
-Best specifications (MLE estimates for ordered probit model):
-----------------------------------
+\BACEExampleBest
 
-Model 1: HBIC: 9951.109701, posterior probability: 0.496889
-           coefficient   std. error       z       p-value 
-----------------------------------------------------------
-hscath      0.342363     0.0663763       5.158   2.50e-07  ***
-hsrural    -0.196331     0.0348047      -5.641   1.69e-08  ***
-grades     -0.230822     0.00824164    -28.01    1.34e-172 ***
-faminc      0.00779033   0.000519056    15.01    6.45e-51  ***
-famsiz     -0.0486772    0.0119286      -4.081   4.49e-05  ***
-parsome     0.324538     0.0401778       8.078   6.61e-16  ***
-parcoll     0.691747     0.0485812      14.24    5.25e-46  ***
-hispan      0.142987     0.0541899       2.639   0.0083    ***
-black       0.253508     0.0573134       4.423   9.73e-06  ***
-grants      0.792533     0.0403952      19.62    1.05e-85  ***
-loans       1.09204      0.0524286      20.83    2.36e-96  ***
-cut1       -1.68766      0.0919963     -18.34    3.63e-75  ***
-cut2       -0.532211     0.0900962      -5.907   3.48e-09  ***
-\end{CodeOutput}
-\end{CodeChunk}
 
 The structure of the results shown may vary slightly
 depending on the type of model and the settings of
@@ -654,7 +516,7 @@ in each candidate model being considered. Figure \ref{fig:NELS_prior_and_size}
 shows prior model probabilities and model size distributions
 for NELS example.
 
-\begin{figure}[h!]
+\IfFileExists{Example_results.tex}{\begin{figure}[h!]
 	\centering
 	\begin{subfigure}[b]{0.4\textwidth}
 	\includegraphics[width=1\textwidth]{PNG/NELS_prior_probabilities}
@@ -669,7 +531,7 @@ for NELS example.
 \caption{Model probabilities and
 	model size distribution for NELS example.}
    \label{fig:NELS_prior_and_size}
-\end{figure}
+\end{figure}}{}
 
 In this case, we employed a Binomial distribution
 (\gretlcmd{"model_prior"=1}) with a default prior average
@@ -680,28 +542,24 @@ left panel (\ref{fig:NELS_prior_probabilities})). It is easy
 to see that the assumption of a Uniform distribution focuses
 on combinations consisting of 6 or 7 explanatory variables as
 being the most likely a priori (panel (\ref{fig:NELS_model_size})).
-The analysis also shows that, under these assumptions, the data
-indicate that the most likely models consist of 10 and, further
-down, 11 independent variables, additionally, combinations
-consisting of 8 or less  elements are highly improbable.
+The posterior model size distribution shows how the data update this
+prior distribution.
 
-\begin{figure}[h!]%{0.4\textwidth}
+\IfFileExists{Example_results.tex}{\begin{figure}[h!]%{0.4\textwidth}
 	\centering
 	\includegraphics[width=0.4\textwidth]{PNG/NELS_model_size_CDF}
 	\includegraphics[width=0.4\textwidth]{PNG/NELS_contingency}
 	\caption{Cumulative Model Probabilities and Contingency.}
 	\label{fig:NELS_model_size_CDF}
 	\label{fig:CMP}
-\end{figure}
+\end{figure}}{}
 
 The Figure \ref{fig:CMP} shows the Cumulative Model
 Probabilities (CMP) for a NELS example, where the output
 represents the accumulated probability of all models up to
-a certain point in the ranking. It is evident that the top
-5 ranked models account for over 90\% of the total
-probability in the model space.
+a certain point in the ranking. The mass of the highest-ranked models is also printed in the reference output.
 
-\begin{figure}[h!] 
+\IfFileExists{Example_results.tex}{\begin{figure}[h!] 
 	\begin{center}
 	\begin{subfigure}[b]{0.4\textwidth}
 		\includegraphics[width=1\textwidth]{PNG/NELS_jointness_myq} 
@@ -715,14 +573,11 @@ probability in the model space.
 	\end{subfigure}
 	\caption{Jointness analysis and variables inclusions in the top models.}
 	\end{center}
-\end{figure} 
+\end{figure}}{} 
 
 The final two figures depict a heatmap of jointness analysis
 and highlight the explanatory variables identified in the
 top 5 most probable models. In the current example, the
 jointness analysis employs the explicitly selected measure, modified
-Yule's Q (Equation \ref{YqM_jointness}). It is easily observed
-that there is a high complementarity between the most relevant
-variables. On the other hand, two variables (\texttt{female}
-and \texttt{asian}) are strongly substitutable for the others
-and rarely appear in the most likely models.
+Yule's Q (Equation \ref{YqM_jointness}). Positive and negative values on the heatmap indicate the corresponding
+measure of complementarity and substitutability.

@@ -14,5 +14,6 @@ list X = read math proggeneral progvocational
 #	BACE 																#
 #########################################################################
 set stopwatch
-BACE(apt, X, _(model_type="tobit", high=800))
+bundle res = BACE(apt, X, _(model_type="tobit", high=800))
+assert(res.mc3_completed)
 printf "Total execution time: %.2f sec.\n", $stopwatch

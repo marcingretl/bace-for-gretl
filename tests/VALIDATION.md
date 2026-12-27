@@ -133,3 +133,14 @@ classification matrices and the UK M1 posterior; see below.
   control, with some runs still in progress (2026-12-27). No new
   quantitative RSS claim is made. Full Wikinomia reruns and interactive
   GUI/rendered-plot review remain release/application validation tasks.
+
+## Stage VII release preparation
+
+All eight reference scripts, including interval and Greene examples
+from the gretl data collection, are now exercised by the release runner.
+The source-only smoke mode uses reduced runs and never publishes files.
+Actual release examples and PNG files require the supported gretl and
+gnuplot; the full generated files are fingerprinted and checked against
+the final ZIP. The interactive GUI review and release commands are in
+tests/RELEASE.md. This does not claim that those final checks have
+passed on all supported platforms.

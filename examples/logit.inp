@@ -11,17 +11,16 @@ open birthwt.gdt --frompkg=BACE --quiet
 list X = age lwt Drace_2 Drace_3 smoke ptl ht ui ftv
 
 set stopwatch
-RES = BACE(low, X, _(model_type="logit", model_prior="none", \
+bundle RES = BACE(low, X, _(model_type="logit", model_prior="none", \
  bic_type="hbic", do_joint="myq", binary_threshold=0.6))
 printf "Total execution time: %.2f sec.\n\n\n\n", $stopwatch
 
 /*
-Suppose we want to calculate Doppelhofer-Weeks Measure instead of
-already computed Ley-Steel Measure. Since the type of jointness measure
-is controlled by do_join field in the result bundle, the only thing
-we have to do is to set the value of do_join to 2 and print BACE
-results again. The code should be as follows:
+Switch from MYQ to the first Doppelhofer-Weeks measure (DW1)
+without rerunning MC3, by setting do_joint to 1.
 */
+assert(RES.mc3_completed)
+bundle RES_first = RES
 RES["do_joint"] = 1
 BACE_Print(&RES)
 
@@ -33,7 +32,9 @@ matrix priorIP = {0.1 ; 0.2 ; 0.3 ; 0.4 ; 0.5 ; 0.6 ; 0.7 ; 0.8 ; 0.9}
 rnameset(priorIP, X)
 
 set stopwatch
-RES = BACE(low, X, _(model_type="logit", psi=priorIP, \
+RES = BACE(low, X, _(model_type="logit", model_prior="custom", psi=priorIP, \
  bic_type="hbic", do_joint="myq", binary_threshold=0.6))
 printf "Total execution time: %.2f sec.\n\n\n\n", $stopwatch
-BACE_Plot(&RES)
+assert(RES.mc3_completed)
+# To display the custom-prior plots interactively:
+# BACE_Plot(&RES)

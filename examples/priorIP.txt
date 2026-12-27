@@ -1,8 +1,11 @@
 gretl version 2026e-git
-Current session: 2026-12-10 09:12
-
+Copyright Ramu Ramanathan, Allin Cottrell and Riccardo "Jack" Lucchetti
+This is free software with ABSOLUTELY NO WARRANTY
+Current session: 2026-12-27 07:26
+? run priorIP.inp
+ /tmp/bace-release-1t_kitsc/priorIP/priorIP.inp
 #######################################################
-#   https://sourceforge.net/projects/bma-for-gretl/   #
+#   https://sourceforge.net/projects/bace-for-gretl/   #
 #######################################################
 # Usage:
 
@@ -13,133 +16,148 @@ observations range: 1 to 25
 Listing 5 variables:
   0) const      1) valadd     2) capital    3) labor      4) nfirm    
 
-BACE 3.21, 2026-12-10 (Marcin Błażejowski, Jacek Kwiatkowski)
+BACE 4.0-svn, 2026-12-27 (Marcin Błażejowski, Jacek Kwiatkowski)
 
 BACE setup:           done!
 MC3 setup:            done!
-MC3 overall progress: [#########################] 100.0%
-Collecting results:
-           averaging: [#########################] 100.0%
-                      done!
+MC3:                  done!
+Collecting results:   done!
 Summarizing:          done!
 ----------------------------------
 Model type: linear
 Execution mode: lean
 Constant type: Always
 Prior: custom
-Prior average model size: 1.500000
-Significance level for the initial model: 0.600000
+Prior average model size: 1,500000
+Significance level for the initial model: 0,600000
+Initial model method: reduced; size: 3; candidates: 1; fits: 1
 Bayesian information criterion used: HBIC
 Data transformation: none
 Total number of iterations: 10000
+   Lazy self-proposals: 2475
+   Inadmissible empty proposals: 0
+   Accepted moves: 1809
+   Metropolis-Hastings rejections: 5716
+   Failed-fit proposals: 0 (0 after burn-in)
+   Fit error policy: abort; distinct failed specifications: 0
+   Retained states: 9000
 Number of burn-in draws: 1000
 Total number of possible models: 8
-Number of models visited: 8
-Number of models accepted: 5
+Number of distinct successfully fitted models: 8
+Number of distinct states after burn-in: 5
+Common estimation observations: 25
 
 ----------------------------------
 The initial model: ols, dependent variable: valadd
 
              coefficient   std. error      z      p-value 
   --------------------------------------------------------
-  const      -24.3770      32.0162      -0.7614   0.4464  
-  capital      4.14768      0.876598     4.732    2.23e-06 ***
-  labor        4.14645      0.933105     4.444    8.84e-06 ***
-  nfirm        0.330802     0.217392     1.522    0.1281  
+  const      -24,3770      32,0162      -0,7614   0,4464  
+  capital      4,14768      0,876598     4,732    2,23e-06 ***
+  labor        4,14645      0,933105     4,444    8,84e-06 ***
+  nfirm        0,330802     0,217392     1,522    0,1281  
 
 ----------------------------------
 
 Prior:
-	average model size: 1.500000
-	standard deviation: 0.866025
+	average model size: 1,500000
+	standard deviation: 0,866025
 Posterior:
-	average model size: 2.653556
-	standard deviation: 0.477003
+	average model size: 2,653556
+	standard deviation: 0,477003
 
 ----------------------------------
 
 Posterior moments (unconditional and conditional on inclusion):
                     PIP           Mean       Std.Dev.      Cond.Mean  Cond.Std.Dev.
-  const        1.000000     -25.392339      30.084731     -25.392339      30.084731
-  labor        0.999222       4.576155       0.969660       4.579717       0.961592
-capital        0.997222       3.820167       0.892067       3.830809       0.870194
-  nfirm        0.657111       0.216430       0.228493       0.329365       0.205561
+  const        1,000000     -25,392339      30,084731     -25,392339      30,084731
+  labor        0,999222       4,576155       0,969660       4,579717       0,961592
+capital        0,997222       3,820167       0,892067       3,830809       0,870194
+  nfirm        0,657111       0,216430       0,228493       0,329365       0,205561
 
 Inclusion Probabilities
                   Prior            PIP
-  labor        0.500000       0.999222
-capital        0.500000       0.997222
-  nfirm        0.500000       0.657111
+  labor        0,500000       0,999222
+capital        0,500000       0,997222
+  nfirm        0,500000       0,657111
 
 ----------------------------------
 
 Posterior probability of models:
-Best 1	 models account for 0.6541 of mass
-Best 2	 models account for 0.9964 of mass
-Best 3	 models account for 0.9987 of mass
-Best 4	 models account for 0.9994 of mass
-Best 5 models account for 1.0000 of mass
+Best 1	 models account for 0,6541 of mass
+Best 2	 models account for 0,9964 of mass
+Best 3	 models account for 0,9987 of mass
+Best 4	 models account for 0,9994 of mass
+Best 5 models account for 1,0000 of mass
 
 Best models ranking:
-Model 1:	0.654111
-Model 2:	0.342333
-Model 3:	0.002222
-Model 4:	0.000778
-Total probability of the models in ranking (numerical): 0.999444
+Model 1:	0,654111
+Model 2:	0,342333
+Model 3:	0,002222
+Model 4:	0,000778
+Total probability of the models in ranking (numerical): 0,999444
 
 Correlation coefficients between analytical and numerical probabilities:
-  All models occurring after burn-in: 0.999867
-  Models in ranking: 0.999846
+  All models occurring after burn-in: 0,999867
+  Models in ranking: 0,999846
 ----------------------------------
 
 Posterior joint probability of variables:
                 capital          labor          nfirm
-capital        0.000000       0.996444       0.654889
-  labor        0.996444       0.000000       0.656333
-  nfirm        0.654889       0.656333       0.000000
+capital        0,000000       0,996444       0,654889
+  labor        0,996444       0,000000       0,656333
+  nfirm        0,654889       0,656333       0,000000
 
 Jointness statistics (Modified Yule's Q Measure (MYQ)):
                 capital          labor          nfirm
-capital             nan       0.992880       0.309399
-  labor        0.992880            nan       0.311967
-  nfirm        0.309399       0.311967            nan
+capital             nan       0,992880       0,309399
+  labor        0,992880            nan       0,311967
+  nfirm        0,309399       0,311967            nan
+
 
 Best specifications (MLE estimates for linear model):
 ----------------------------------
 
-Model 1: HBIC: 308.531519, posterior probability: 0.654111
+Model 1: HBIC: 308,531519, posterior probability: 0,654111
              coefficient   std. error      z      p-value 
   --------------------------------------------------------
-  const      -24.3770      29.3434      -0.8307   0.4061  
-  capital      4.14768      0.803416     5.163    2.44e-07 ***
-  labor        4.14645      0.855205     4.848    1.24e-06 ***
-  nfirm        0.330802     0.199243     1.660    0.0969   *
+  const      -24,3770      29,3434      -0,8307   0,4061  
+  capital      4,14768      0,803416     5,163    2,44e-07 ***
+  labor        4,14645      0,855205     4,848    1,24e-06 ***
+  nfirm        0,330802     0,199243     1,660    0,0969   *
+
 
 ----------------------------------
 
-Model 2: HBIC: 309.765434, posterior probability: 0.342333
+Model 2: HBIC: 309,765434, posterior probability: 0,342333
              coefficient   std. error      z      p-value 
   --------------------------------------------------------
-  const       -27.0555     30.8720      -0.8764   0.3808  
-  capital       3.21638     0.606070     5.307    1.11e-07 ***
-  labor         5.37883     0.447559    12.02     2.85e-33 ***
+  const       -27,0555     30,8720      -0,8764   0,3808  
+  capital       3,21638     0,606070     5,307    1,11e-07 ***
+  labor         5,37883     0,447559    12,02     2,85e-33 ***
+
 
 ----------------------------------
 
-Model 3: HBIC: 325.291832, posterior probability: 0.002222
+Model 3: HBIC: 325,291832, posterior probability: 0,002222
              coefficient   std. error     z      p-value 
   -------------------------------------------------------
-  const      -69.6316      40.2517      -1.730   0.0836   *
-  labor        8.26373      0.443789    18.62    2.18e-77 ***
-  nfirm       -0.387342     0.205034    -1.889   0.0589   *
+  const      -69,6316      40,2517      -1,730   0,0836   *
+  labor        8,26373      0,443789    18,62    2,18e-77 ***
+  nfirm       -0,387342     0,205034    -1,889   0,0589   *
+
 
 ----------------------------------
 
-Model 4: HBIC: 323.721760, posterior probability: 0.000778
+Model 4: HBIC: 323,721760, posterior probability: 0,000778
              coefficient   std. error      z      p-value 
   --------------------------------------------------------
-  const       22.9084      38.5503       0.5942   0.5523  
-  capital      7.78032      0.404026    19.26     1.23e-82 ***
-  nfirm        1.16926      0.137844     8.482    2.20e-17 ***
+  const       22,9084      38,5503       0,5942   0,5523  
+  capital      7,78032      0,404026    19,26     1,23e-82 ***
+  nfirm        1,16926      0,137844     8,482    2,20e-17 ***
 
 ----------------------------------
+
+
+BACE_RELEASE_RESULT|Custom prior (OLS)|10000|5|0.999867|0.999846|2.653556|0.477003
+BACE_RELEASE_COMPLETE
