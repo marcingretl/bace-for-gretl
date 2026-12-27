@@ -24,64 +24,79 @@ function matrix BACE_jointness_measure (const bundle M)
    
    Returns: matrix with computed jointness measure
     */
-    scalar a,b,c,d,N
     matrix var_prob
-    scalar loghuge = 999 # proxy for infty    
+    scalar loghuge = 999 # signed proxy for infinity in tables and heatmaps
     if M.with_const == 1
         var_prob = M.Post_Results[2:,1]
     else
         var_prob = M.Post_Results[,1]
-    endif    
+    endif
     matrix jointness_measure = zeros(rows(M.jointness_m), cols(M.jointness_m))
 
     loop i=1..M.k
         loop j=i+1..M.k
-            a = M.jointness_m[i,j] # p(i & j)
-            b = var_prob[i] - a	   # p(i & ~j)
-            c = var_prob[j] - a	   # p(~i & j)
-            d = 1 - b - c - a	   # p(~i & ~j)
-            N = a + b + c + d
-            if M.do_joint == 4 # Ley-Steel Measure (LS2)
-                if a == 1
-                    jointness_measure[i,j] = loghuge
-                elif a == 0
-                    jointness_measure[i,j] = -loghuge
-                else
-                    jointness_measure[i,j] = log(a/(b + c))
+            scalar a = M.jointness_m[i,j] # p(i & j)
+            scalar b = var_prob[i] - a   # p(i & ~j)
+            scalar c = var_prob[j] - a   # p(~i & j)
+            scalar d = 1 - b - c - a     # p(~i & ~j)
+            scalar val = NA
+            # Reconstruct the cells from separately normalized frequencies.
+            # Remove cancellation noise at a zero cell (within a few ulps).
+            # A materially inconsistent or missing table is not meaningful.
+            if sum(ok({a,b,c,d})) == 4 && min({a,b,c,d}) >= -1.0e-15
+                if abs(b) <= 1.0e-15
+                    b = 0
                 endif
-            elif M.do_joint == 2 # Doppelhofer-Weeks Measure (DW2)
-                if b * c == 0
-                    jointness_measure[i,j] = loghuge
-                else
-                    if a * d == 0
-                        jointness_measure[i,j] = -loghuge
-                    else
-                        if (a*d)/(b*c) <= 0
-                            jointness_measure[i,j] = -loghuge
-                        else
-                            jointness_measure[i,j] = log((a*d)/(b*c))
+                if abs(c) <= 1.0e-15
+                    c = 0
+                endif
+                if abs(d) <= 1.0e-15
+                    d = 0
+                endif
+                if a >= 0
+                    scalar N = a+b+c+d
+                    if M.do_joint <= 5
+                        # All five unbounded measures are log ratios in BACE.
+                        # Retain the historical log scale for LS1 and LS2.
+                        scalar num = a
+                        scalar den = NA
+                        scalar scale = 1
+                        if M.do_joint == 1 # DW1
+                            num = a*N
+                            den = (a+b)*(a+c)
+                        elif M.do_joint == 2 # DW2
+                            num = a*d
+                            den = b*c
+                        elif M.do_joint == 3 # log LS1
+                            den = a+b+c
+                        elif M.do_joint == 4 # log LS2
+                            den = b+c
+                        elif M.do_joint == 5 # Strachan
+                            num = a*N
+                            den = b*c
+                            scale = (a+b)/N * (a+c)/N
                         endif
+                        # 0/0 (and 0 times an undefined log) has no unique
+                        # value. In contrast, log(0/positive) is -infinity.
+                        if scale > 0
+                            if num > 0 && den > 0
+                                val = scale*log(num/den)
+                            elif num > 0 && den == 0
+                                val = loghuge
+                            elif num == 0 && den > 0
+                                val = -loghuge
+                            endif
+                        endif
+                    elif M.do_joint == 6 # Yule's Q
+                        if a*d+b*c > 0
+                            val = (a*d-b*c)/(a*d+b*c)
+                        endif
+                    elif M.do_joint == 7 # Modified Yule's Q
+                        val = ((a+0.5)*(d+0.5)-(b+0.5)*(c+0.5)) / ((a+0.5)*(d+0.5)+(b+0.5)*(c+0.5)-0.5)
                     endif
                 endif
-            elif M.do_joint == 3 # Ley-Steel Measure (LS1)
-                jointness_measure[i,j] = log(a/(a + b + c))
-            elif M.do_joint == 1 # Doppelhofer-Weeks Measure (DW1)
-                if a == 0 && (a + b)*(a + c) != 0
-                    jointness_measure[i,j] = 0
-                elif a == 0 && (a + b)*(a + c) >= 0
-                    jointness_measure[i,j] = loghuge
-                elif a == 0 && (a + b)*(a + c) < 0
-                    jointness_measure[i,j] = -loghuge
-                else
-                    jointness_measure[i,j] = log(a*N/((a + b)*(a + c)))
-                endif
-            elif M.do_joint == 5 # Strachan Measure
-                jointness_measure[i,j] = (a+b)/N * (a+c)/N * log(a*N/(b*c))
-            elif M.do_joint == 6 # Yule's Q (YQ)
-                jointness_measure[i,j] = (a*d - b*c) / (a*d + b*c)
-            elif M.do_joint == 7 # Modified Yule's Q (MYQ)
-                jointness_measure[i,j] = ((a+0.5)*(d+0.5)-(b+0.5)*(c+0.5)) / ((a+0.5)*(d+0.5)+(b+0.5)*(c+0.5)-0.5)
             endif
+            jointness_measure[i,j] = val
         endloop
     endloop
     jointness_measure = jointness_measure + upper(jointness_measure)'

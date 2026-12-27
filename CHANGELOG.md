@@ -73,6 +73,11 @@ For versions 1.0–3.21, see [ChangeLog.txt](ChangeLog.txt).
   actual/predicted counts, avoiding an undefined independence test for
   constant predictions (the `chdtrc domain error` diagnostic).
 
+- Distinguish zero and undefined jointness ratios from signed infinities
+  for all seven measures; preserve their historical interior formulae
+  and scales. Print the correct sign of each infinity proxy and retain
+  missing heatmap cells as missing rather than zero.
+
 ### Changed
 
 - Report exact rank deficiencies explicitly rather than silently dropping
@@ -110,6 +115,10 @@ For versions 1.0–3.21, see [ChangeLog.txt](ChangeLog.txt).
   raw forecast fields only for compatibility, with missing values outside
   their numerical range. Retain the existing per-model forecast-SE formula.
 
+- Remove obsolete private sampler state, unused declarations and the
+  superseded truncated-prior helper. Keep all existing result-bundle
+  fields and the chain unchanged for identical seeds and settings.
+
 ### Tests
 
 - Add parsing and setup regression tests, including a full-rank candidate
@@ -143,3 +152,8 @@ For versions 1.0–3.21, see [ChangeLog.txt](ChangeLog.txt).
   masks plus a 500,000-iteration BACE comparison (`make test-ukm1`).
 - Add a migration appendix documenting substantive differences from
   BACE 3.x and the UK M1 common-sample correction.
+- Add independent jointness boundary fixtures and complete print-path
+  checks, degenerate rankings, the EBIC zero-gamma limit, and independent
+  binary logit/probit and ordered-probit marginal-effect references.
+- Compare complete XML result bundles before and after the private-state
+  cleanup with identical seeds, checking every key, attribute and value.

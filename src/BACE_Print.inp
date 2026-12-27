@@ -404,16 +404,16 @@ function void BACE_Print (bundle *MODEL)
             pairs = msortby(pairs[1:pair, ], 1)
             scalar shift = 0
             if strong_sub > 0
-                BACE_jointness_pairs("Strong substitutes:", &strong_sub, M.var_numbers, &shift, &pairs, M.jointness_m)
+                BACE_jointness_pairs("Strong substitutes:", &strong_sub, &shift, &pairs, M.jointness_m)
             endif
             if significant_sub > 0
-                BACE_jointness_pairs("Significant substitutes:", &significant_sub, M.var_numbers, &shift, &pairs, M.jointness_m)
+                BACE_jointness_pairs("Significant substitutes:", &significant_sub, &shift, &pairs, M.jointness_m)
             endif
             if significant_com > 0
-                BACE_jointness_pairs("Significant complements:", &significant_com, M.var_numbers, &shift, &pairs, M.jointness_m)
+                BACE_jointness_pairs("Significant complements:", &significant_com, &shift, &pairs, M.jointness_m)
             endif
             if strong_com > 0
-                BACE_jointness_pairs("Strong complements:", &strong_com, M.var_numbers, &shift, &pairs, M.jointness_m)
+                BACE_jointness_pairs("Strong complements:", &strong_com, &shift, &pairs, M.jointness_m)
             endif
         endif
     endif

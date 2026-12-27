@@ -2,6 +2,7 @@
 """Run the source-tree regression suite with a strict completion check."""
 import argparse
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -17,6 +18,9 @@ TESTS = [
     ('prior_regression', 'All prior regression checks passed.'),
     ('sample_regression', 'All sample regression checks passed.'),
     ('transform_regression', 'All transformation regression checks passed.'),
+    ('jointness_regression', 'All jointness regression checks passed.'),
+    ('boundary_regression', 'All boundary regression checks passed.'),
+    ('discrete_effects_regression', 'All discrete-effects regression checks passed.'),
     ('contingency_regression', 'All contingency regression checks passed.'),
     ('examples_regression', 'All bundled-data example smoke checks passed.'),
 ]
@@ -43,7 +47,13 @@ def main():
         if args.log_dir:
             (args.log_dir/(test+'.log')).write_text(result.stdout)
         # Some gretl versions return status 0 after an execution error.
-        if result.returncode or marker not in result.stdout or 'chdtrc domain error' in result.stdout:
+        sign_error = test == 'jointness_regression' and not (
+            re.search(r'^x1,x3\s+-inf\s*$', result.stdout, re.M | re.I) and
+            re.search(r'^x2,x3\s+\+?inf\s*$', result.stdout, re.M | re.I) and
+            all(heading in result.stdout for heading in
+                ('Strong substitutes:', 'Significant substitutes:',
+                 'Significant complements:', 'Strong complements:')))
+        if result.returncode or marker not in result.stdout or 'chdtrc domain error' in result.stdout or sign_error:
             print(result.stdout, file=sys.stderr)
             print(f'FAIL {test}: status={result.returncode}, expected completion marker: {marker}', file=sys.stderr)
             return 1

@@ -323,10 +323,7 @@ function void BACE_summary (bundle *M)
     delete M.var_numbers2
     delete M.k_new
     delete M.lprob_new
-    delete M.X_new_num
-    delete M.k_old
     delete M.lprob_old
-    delete M.X_old_num
     delete M.mod_struct_old
     delete M.mod_struct_new
     delete M.var_prob
@@ -344,7 +341,6 @@ function void BACE_summary (bundle *M)
     delete M.ModelPriorTypes
     delete M.ConstTypes
     delete M.DataTransTypes
-    delete M.CPU_num
     delete M.DiscreteModelTypes
     if M.Npredict
         delete M.Y_mat_predict
@@ -353,7 +349,6 @@ function void BACE_summary (bundle *M)
         delete M.Yhat_predict_sd
         delete M.forecast_mean
         delete M.forecast_sd
-        catch delete M.ess
     endif
 
     BACE_print_status(null, 1, 10)

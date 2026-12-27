@@ -1,0 +1,58 @@
+# Degenerate rankings and the BIC limit of EBIC. Neither requires
+# a change to the sampler or the evidence approximation.
+set verbose off
+include ../library_BACE.inp
+nulldata 160
+set seed 982143
+series x1 = normal()
+series x2 = normal()
+series y = 0.1*x1+0.1*x2+normal()
+list X = x1 x2
+bundle opts = _(model_prior="none",bic_type="bic",Nrep=15000, \
+    Nrank=4,do_plot=0,verbosity=0,show_progress=0)
+set seed 187
+bundle A = BACE(y,X,opts)
+assert(A.Nrank==4 && A.post_n_models_accepted==4)
+opts.Nrank = 1
+set seed 187
+bundle R = BACE(y,X,opts)
+assert(R.Nrank==1 && sum(ok(R.prob_corr_rank))==0)
+assert(R.mod_rank_prob[1]==1 && R.Numerical_Likelihood[1]==A.Numerical_Likelihood[1])
+assert(R.prob_corr_all==A.prob_corr_all && max(abs(R.Post_Results-A.Post_Results))<1e-12)
+assert(R.mc3_accepted_moves==A.mc3_accepted_moves)
+printf "PASS Nrank=1 with all-model posterior moments unchanged\n"
+
+# Exactly one retained draw is a deterministic guarantee of one distinct
+# retained model, regardless of RNG or initial state.
+opts.Nrep = 1
+opts.burn = 0
+opts.Nrank = 4
+R = BACE(y,X,opts)
+assert(R.mc3_retained_draws==1 && R.post_n_models_accepted==1 && R.Nrank==1)
+assert(sum(ok({R.prob_corr_all,R.prob_corr_rank}))==0)
+assert(R.Numerical_Likelihood[1]==1 && R.mod_rank_prob[1]==1)
+assert(sum(R.mod_sizes[,2])==1)
+printf "PASS one retained model and undefined probability correlations\n"
+
+# Same RNG, genuine nonuniform custom prior. Gamma zero must leave the
+# evidence, all ranks, model-size distribution and numerical chain intact.
+opts = _(model_prior="custom",psi=0.3,bic_type="bic",Nrep=15000, \
+    Nrank=4,do_plot=0,verbosity=0,show_progress=0)
+set seed 187
+A = BACE(y,X,opts)
+opts.bic_type = "ebic"
+opts.gamma = 0
+set seed 187
+R = BACE(y,X,opts)
+assert(max(abs(A.Post_Results-R.Post_Results))<1e-12)
+assert(max(abs(A.mod_sizes-R.mod_sizes[,1:3]))<1e-12)
+assert(max(abs(R.mod_sizes[,4]-R.mod_sizes[,3]))<1e-12)
+assert(max(abs(A.Numerical_Likelihood-R.Numerical_Likelihood))<1e-12)
+assert(max(abs(A.mod_rank_prob-R.mod_rank_prob))<1e-12)
+assert(A.mc3_accepted_moves==R.mc3_accepted_moves)
+loop i=1..A.Nrank
+    assert(sum(abs(A.mod_rank[i]-R.mod_rank[i]))==0)
+    assert(abs(A.mod_rank_bic[i]-R.mod_rank_bic[i])<1e-10)
+endloop
+printf "PASS gamma=0 EBIC equals BIC under identical RNG state\n"
+printf "All boundary regression checks passed.\n"

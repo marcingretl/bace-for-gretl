@@ -17,7 +17,6 @@
 */
 function void BACE_jointness_pairs (string MODE,
                                     scalar *n_pairs,
-                                    matrix var_numbers,
                                     scalar *shift,
                                     matrix *pairs,
                                     matrix jointness_m)
@@ -26,7 +25,6 @@ function void BACE_jointness_pairs (string MODE,
        and jointness statistics for these pairs:
        MODE			- string with type of relation between variables
        *n_pairs		- pointer to the scalar with number of pairs of related variables
-       *var_numbers	- pointer to the matrix holding numbers of variables
        *shift			- pointer to the scalar holding total number of previous pairs (shift in the "pairs" vector)
        *pairs			- pointer to the vector holding (ordered) pairs of hightly related variables
        jointness_m		- matrix with counts for every pair
@@ -40,7 +38,7 @@ function void BACE_jointness_pairs (string MODE,
     matrix pairs_related = pairs_related[,1]
     loop i=1..nelem(pairs_related)
         if ok(pairs_related[i]) && abs(pairs_related[i]) == 999
-            pairs_related[i] = sgn(pairs_related[1]) * 1/0
+            pairs_related[i] = sgn(pairs_related[i]) * 1/0
         endif
     endloop
     printf "\n%s\n", MODE

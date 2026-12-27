@@ -22,7 +22,7 @@ function void BACE_heatmap (const bundle M,
        M - BACE result bundle, MODE - string indicating image mode {"inclusions", "jointness"}
        basename	- basename for gnuplot output specification
     */
-    scalar nrows, ncols, tmp, height, width, minval, maxval, error
+    scalar height, width, minval, maxval, error
     string grid, title, xlabel, ylabel, xtics, ytics, colorbox, palette, rotate, output, insert
     matrix m
     strings all_names_sp_m
@@ -57,11 +57,15 @@ function void BACE_heatmap (const bundle M,
         width = xmin(xmax(int(M.k/41*1024), 900), 1024)
         m = BACE_jointness_measure(M)
         m[diag] = 0
-        minval = minc(minr(m))
-        maxval = maxc(maxr(m))
+        minval = minc(minr(misszero(m)))
+        maxval = maxc(maxr(misszero(m)))
         m[diag] = NA # or set to zero?
         m = mreverse(m)
-        if minval == 0
+        if minval == 0 && maxval == 0
+            palette = "-1 'blue', 0 'white', 1 'red'"
+        elif maxval == 0
+            palette = sprintf("%s 'blue', 0 'white'", strsub(sprintf("%f", minval), ",", "."))
+        elif minval == 0
             palette = sprintf("0 'white', %s 'red'", strsub(sprintf("%f", maxval), ",", "."))
         else
             palette = sprintf("%s 'blue', 0 'white', %s 'red'", strsub(sprintf("%f", minval), ",", "."), strsub(sprintf("%f", maxval), ",", "."))
@@ -69,8 +73,6 @@ function void BACE_heatmap (const bundle M,
         rotate = "set xtics rotate by 45 right"
         insert = "-Jointness"
     endif
-    nrows = rows(m)
-    ncols = cols(m)
 
     # We set tics
     ytics = "("
@@ -114,8 +116,9 @@ function void BACE_heatmap (const bundle M,
     else
         # @m will be real-valued
         set force_decpoint on
-        # use misszero to avoid a warning from gnuplot
-        grid ~= sprintf("%8.4f", misszero(m))
+        # Keep undefined jointness distinct from a genuinely zero measure.
+        # The plot declares nan as a missing value.
+        grid ~= sprintf("%8.4f", m)
         set force_decpoint off
     endif
 

@@ -1,0 +1,36 @@
+# Run separately in Stage VI and Stage VI.5 source trees, using the
+# same gretl runtime and RNG seeds. Result bundles are full API snapshots.
+set verbose off
+include ../library_BACE.inp
+nulldata 180
+string outdir = getenv("BACE_SNAPSHOT_DIR")
+assert(strlen(outdir)>0)
+set seed 9817
+series x1 = normal()
+series x2 = uniform()>0.5
+series z = 0.1*x1+0.1*x2+normal()
+series ybin = z>0
+series yord = (z>-0.5)+(z>0.5)
+list X = x1 x2
+bundle opts = _(model_prior="none",bic_type="bic",Nrep=15000, \
+    Nrank=4,do_joint="myq",verbosity=0,show_progress=0,do_plot=0)
+set seed 126
+bundle R = BACE(z,X,opts)
+assert(bwrite(R,outdir~"/cleanup_linear.xml")==0)
+set seed 126
+opts.model_type = "logit"
+opts.model_prior = "custom"
+opts.psi = 0.3
+opts.bic_type = "ibic"
+opts.Nrank = 7
+opts.with_const = 2
+R = BACE(ybin,X,opts)
+assert(bwrite(R,outdir~"/cleanup_binary.xml")==0)
+set seed 126
+opts.Nrank = 4
+opts.with_const = 1
+opts.Npredict = 10
+opts.bic_type = "hbic"
+R = BACE(yord,X,opts)
+assert(bwrite(R,outdir~"/cleanup_ordered.xml")==0)
+printf "All cleanup snapshots written.\n"

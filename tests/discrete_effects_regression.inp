@@ -1,0 +1,112 @@
+# Independent reconstruction from all retained model coefficients:
+# continuous derivatives, 0-to-1 changes, and lognormal OR moments.
+# Do not invert fitted probabilities or replicate the aggregation code.
+set verbose off
+include ../library_BACE.inp
+
+function matrix link_cdf (const matrix z, const string estimator)
+    if estimator=="logit"
+        return logistic(z)
+    endif
+    return cnorm(z)
+end function
+
+function matrix link_pdf (const matrix z, const string estimator)
+    if estimator=="logit"
+        matrix p = logistic(z)
+        return p.*(1-p)
+    endif
+    return dnorm(z)
+end function
+
+function void check_effects (series YY, list X, const string estimator, scalar ordered)
+    scalar const_type = ordered ? 0 : 2
+    scalar nmodels = ordered ? 4 : 7
+    set seed 3481
+    bundle R = BACE(YY,X,_(model_type=estimator,with_const=const_type, \
+        model_prior="none",bic_type="bic",Nrep=50000, \
+        Nrank=nmodels,do_plot=0,verbosity=0,show_progress=0))
+    assert(R.Nrank==nmodels && R.post_n_models_accepted==nmodels)
+    assert(abs(sum(R.Numerical_Likelihood)-1)<1e-12)
+    matrix D = {X}
+    matrix P = zeros(2)
+    scalar ncat = ordered ? 3 : 2
+    matrix AME = zeros(2,ncat)
+    matrix OR = zeros(2,2)
+    loop i=1..R.Nrank
+        scalar weight = R.Numerical_Likelihood[i]
+        matrix mask = R.mod_rank[i]
+        matrix beta = zeros(3)
+        matrix sd = zeros(3)
+        matrix E = R.mod_rank_estimates[i]
+        # Map by ranked coefficient indices, independently check the mask.
+        if nelem(E)
+            loop j=1..rows(E)
+                scalar idx = E[j,3]
+                assert(mask[idx]==1)
+                beta[idx] = E[j,1]
+                sd[idx] = E[j,2]
+            endloop
+        endif
+        P += weight*mask[1:2]'
+        if estimator=="logit"
+            # Every model includes the OR=1 exclusion component.
+            OR[,1] += weight*exp(beta[1:2]+sd[1:2].^2/2)
+            OR[,2] += weight*exp(2*beta[1:2]+2*sd[1:2].^2)
+        endif
+        matrix eta = D*beta[1:2]+beta[3]
+        matrix eta0 = eta-beta[2]*D[,2]
+        matrix eta1 = eta0+beta[2]
+        if ordered
+            matrix cuts = R.mod_rank_cuts_estimates[i]
+            loop c=1..2
+                scalar cut = cuts[c,1]
+                scalar derivative = -beta[1]*meanc(link_pdf(cut-eta,estimator))
+                scalar change = meanc(link_cdf(cut-eta1,estimator)-link_cdf(cut-eta0,estimator))
+                AME[1,c] += weight*derivative
+                AME[1,c+1] -= weight*derivative
+                AME[2,c] += weight*change
+                AME[2,c+1] -= weight*change
+            endloop
+        else
+            scalar derivative = beta[1]*meanc(link_pdf(eta,estimator))
+            scalar change = meanc(link_cdf(eta1,estimator)-link_cdf(eta0,estimator))
+            AME += weight*{-derivative,derivative;-change,change}
+        endif
+    endloop
+    assert(max(abs(P-R.Post_Results[1:2,1]))<1e-12)
+    assert(max(abs(vec(AME-R.marginal_effects)))<1e-9)
+    assert(max(abs(sumr(R.marginal_effects)))<1e-12)
+    assert(sum(abs(R.marginal_effects_type-{0;1}))==0)
+    assert(rnameget(R.marginal_effects)[1]=="x1" && rnameget(R.marginal_effects)[2]=="x2")
+    if estimator=="logit"
+        OR[,2] = sqrt(OR[,2]-OR[,1].^2)
+        assert(max(abs(vec(R.oddsratios-(P~OR))))<1e-9)
+        assert(rnameget(R.oddsratios)[2]=="x2")
+    endif
+    printf "PASS %s, ordered=%d, all %d masks: independent AME/OR reference\n",estimator,ordered,nmodels
+end function
+
+nulldata 320
+set seed 982143
+series x1 = normal()
+series x2 = uniform()>0.5
+series z = 0.1*x1+0.15*x2+normal()
+series ybin = z>0
+series yord = (z>-0.5)+(z>0.5)
+list X = x1 x2
+check_effects(ybin,X,"logit",0)
+check_effects(ybin,X,"probit",0)
+check_effects(yord,X,"probit",1)
+
+# Explicit zero-PIP case through the public output, not merely a
+# helper: the prior concentrates the initial and retained state at zero.
+set seed 9817
+bundle R = BACE(ybin,X,_(model_type="logit",model_prior="custom",psi=1e-12, \
+    alpha=1,Nrep=1,burn=0,Nrank=1,verbosity=0,show_progress=0,do_plot=0))
+assert(sum(R.Post_Results[2:,1])==0)
+assert(sum(abs(vec(R.marginal_effects)))==0)
+assert(max(abs(R.oddsratios-{0,1,0;0,1,0}))==0)
+assert(sum(ok(vec(R.Post_Results[2:,4:5])))==0)
+printf "PASS public zero-PIP OR/AME and undefined conditional moments\n"
+printf "All discrete-effects regression checks passed.\n"

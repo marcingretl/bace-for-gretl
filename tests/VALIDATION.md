@@ -108,3 +108,28 @@ classification matrices and the UK M1 posterior; see below.
   public outputs. Current `examples/*.txt` and manual figures are
   marked historical; regenerate before publication with the release
   build. The version is deliberately unchanged in this patch.
+
+## Stage VI.5 validation
+
+- All seven jointness measures: independent 2-by-2 probability tables
+  covering positive cells, independence, disjoint and coincident masks,
+  certain and never-included variables, and cancellation near zero.
+  Signed infinity printing and all four strength groups are exercised.
+  The historical interior log-scale LS measures and probability-scale
+  MYQ are deliberately unchanged. Undefined ratios are missing.
+- Boundary tests: Nrank=1, precisely one retained model, and identical
+  BIC/EBIC (gamma=0) weights and chain under a common RNG seed.
+- Independent posterior AME/OR references from every retained mask:
+  binary logit/probit with optional intercept, ordered probit with
+  continuous and binary regressors, zero-inclusion public outputs.
+- Reproducible whole-bundle comparison:
+  `python3 tests/compare_cleanup.py --baseline /path/to/Stage-VI/trunk --gretl /path/to/gretlcli`.
+  With local gretl 2025a and identical seeds, all 111 (linear), 120
+  (binary logit), and 125 (ordered logit with forecasts) top-level
+  result keys, attributes, and values were identical; bundle-key order
+  alone is ignored. Jointness is derived when printing/plotting, so
+  the intentional boundary correction does not change those bundles.
+- The maintainer reports that memory use in actual Hygge runs is under
+  control, with some runs still in progress (2026-12-27). No new
+  quantitative RSS claim is made. Full Wikinomia reruns and interactive
+  GUI/rendered-plot review remain release/application validation tasks.

@@ -157,6 +157,19 @@ be favoured using a smaller prior model size or a different evidence
 approximation, but not by comparing likelihoods across incompatible
 samples.
 
+\subsection{Jointness at the boundary}
+
+All seven jointness definitions retain their existing interior formulae
+and scales (including the logarithmic LS1/LS2 and the probability-scale
+MYQ). The new boundary convention distinguishes mathematically
+undefined ratios from signed infinities. In particular, DW1 is not
+zero when the two regressors have positive marginal inclusion
+probabilities but never occur together. Saved result bundles containing
+the original posterior inclusion and joint inclusion probabilities
+can be reprinted with the new implementation without repeating MC$^3$.
+The change affects the derived jointness measures and their display,
+not model weights, joint inclusion probabilities or posterior moments.
+
 \subsection{Reproducibility checklist}
 
 Rerun previously published analyses when the corrections above apply,

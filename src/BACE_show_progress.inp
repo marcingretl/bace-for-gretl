@@ -22,7 +22,7 @@ function void BACE_show_progress (const scalar iter,
     /*
        Function prints overall progress.
     */
-    string bar, sign
+    string bar
 
     x = ceil(100*iter/N)
     x4 = int(x/4)

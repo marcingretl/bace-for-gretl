@@ -36,7 +36,6 @@ function string BACE_bcheck (bundle UserOpts,
     string arg_name, parameter_value
     strings Integers = defarray("y_lag", "with_const", "model_prior", "Nrank", "do_joint", "Npredict", "Nrep", "burn", "verbosity", "data_trans", "bic_type")
     strings Booleans = defarray("show_progress", "do_plot")
-    strings Scalars = defarray("avg_model_size", "alpha", "binary_threshold", "gamma", "a")
     strings ModelTypes = defarray("linear", "logit", "probit", "poisson", "tobit", "intreg", "mlogit")
     strings BicTypes = defarray("BIC", "HBIC", "IBIC", "EBIC", "IBIC_LEGACY")
     strings ModelPriorTypes = defarray("none", "Binomial", "Beta-Binomial", "custom")
