@@ -1,0 +1,52 @@
+/*
+   BACE -- package implementing Bayesian Averaging of Classical Estimates for gretl
+   Copyright (C) 2018 Marcin Błażejowski and Jacek Kwiatkowski
+
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU General Public License as published by
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+   GNU General Public License for more details.
+
+   You should have received a copy of the GNU General Public License
+   along with this program. If not, see <http://www.gnu.org/licenses/>.
+   */
+
+function bundle BACE_or_results (const matrix A, const matrix count,
+                                  const scalar N)
+    # Add the (possibly large) exact exclusion mass at OR=1.
+    matrix absent = zeros(rows(A),4)
+    absent[,2] = NA
+    matrix S = BACE_log_mixture_update(A, absent, count, N-count)
+    matrix pip = count/N
+    matrix logmom = S[,1:2]
+    matrix raw = zeros(rows(A),2)
+    matrix status = zeros(rows(A),2)
+    loop j=1..rows(A)
+        loop c=1..2
+            if S[j,c+2]
+                raw[j,c] = NA
+                status[j,c] = 4 # log moment itself not representable
+            elif c == 2 && missing(logmom[j,c])
+                raw[j,c] = 0
+                status[j,c] = 1 # exact zero, log undefined
+            else
+                scalar v = exp(logmom[j,c])
+                if !ok(v-v)
+                    raw[j,c] = NA
+                    status[j,c] = 2 # overflow; inspect the finite log
+                elif v == 0
+                    raw[j,c] = 0
+                    status[j,c] = 3 # positive moment underflowed to zero
+                else
+                    raw[j,c] = v
+                endif
+            endif
+        endloop
+    endloop
+    return _(raw=pip ~ raw, logs=pip ~ logmom, status=status)
+end function

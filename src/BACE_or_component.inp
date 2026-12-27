@@ -1,0 +1,65 @@
+/*
+   BACE -- package implementing Bayesian Averaging of Classical Estimates for gretl
+   Copyright (C) 2018 Marcin Błażejowski and Jacek Kwiatkowski
+
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU General Public License as published by
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+   GNU General Public License for more details.
+
+   You should have received a copy of the GNU General Public License
+   along with this program. If not, see <http://www.gnu.org/licenses/>.
+   */
+
+function matrix BACE_or_component (const matrix coef, const matrix sd)
+    # For a normal beta, OR=exp(beta) is lognormal.
+    # State: log(mean), log(SD), mean log failure, SD log failure.
+    # A zero SD has NA as its log but a zero failure flag.
+    matrix out = zeros(rows(coef),4)
+    loop j=1..rows(coef)
+        scalar b = coef[j]
+        scalar s = sd[j]
+        scalar lm = NA
+        scalar lsd = NA
+        if !ok(b-b) || !ok(s-s) || s < 0
+            out[j,] = {NA,NA,1,1}
+            continue
+        endif
+        if s == 0
+            lm = b
+        elif s < 1.0e-4
+            # log(SD) = log(mean) + log(s) + v/4 + v^2/48 + ...
+            # This remains valid even when v=s^2 underflows to zero.
+            scalar v = s*s
+            lm = b+0.5*v
+            lsd = lm+log(s)+v/4+v*v/48
+        else
+            # Add quarter-variance terms separately: s^2 may overflow
+            # even if beta + s^2/2 (or beta + s^2) is representable.
+            scalar u = (0.25*s)*s
+            lm = (b+u)+u
+            if s < 28
+                scalar v = s*s
+                scalar correction = v < 0.5 ? log(BACE_one_minus_exp_neg(v))/2 : BACE_log1p(-exp(-v))/2
+            else
+                scalar correction = 0
+            endif
+            lsd = ((lm+u)+u)+correction
+        endif
+        scalar badm = !ok(lm-lm)
+        scalar bads = s > 0 && !ok(lsd-lsd)
+        out[j,] = {lm,lsd,badm,bads}
+        if badm
+            out[j,1] = NA
+        endif
+        if bads
+            out[j,2] = NA
+        endif
+    endloop
+    return out
+end function

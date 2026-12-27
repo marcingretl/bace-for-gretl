@@ -42,6 +42,16 @@ For versions 1.0–3.21, see [ChangeLog.txt](ChangeLog.txt).
   checking positive definiteness without inverting the covariance matrix.
 - Require a positive replication count and at least one retained iteration.
 
+- Compute posterior coefficient, cut-point and forecast SDs by centered,
+  scaled mixtures of standard errors instead of subtracting raw second
+  moments. Preserve dispersion at large common offsets and avoid squaring
+  otherwise representable standard errors. Conditional moments remain
+  undefined for zero inclusion; unconditional moments are zero.
+- Calculate lognormal OR means and SDs in the log domain, including the
+  exact exclusion mass at one. Fix cancellation near OR zero or one and
+  prevent numerical range failures from aborting posterior summarization.
+- Align AME rows with candidate regressors when the constant is optional.
+
 ### Changed
 
 - Report exact rank deficiencies explicitly rather than silently dropping
@@ -70,6 +80,15 @@ For versions 1.0–3.21, see [ChangeLog.txt](ChangeLog.txt).
   error codes, and post-burn-in failure counts. Distinguish successfully
   fitted specifications from distinct retained states in printed results.
 
+- Retain the output formats of `Post_Results` and `oddsratios`; add
+  `log_oddsratios` and `oddsratio_status` with named columns and explicit
+  zero, underflow, overflow and log-domain failure diagnostics. Print log
+  moments when the ordinary range is exceeded. These diagnostics do not
+  restrict the model space or alter posterior weights.
+- Keep normalized fitted/forecast means and AMEs; reconstruct historical
+  raw forecast fields only for compatibility, with missing values outside
+  their numerical range. Retain the existing per-model forecast-SE formula.
+
 ### Tests
 
 - Add parsing and setup regression tests, including a full-rank candidate
@@ -82,3 +101,7 @@ For versions 1.0–3.21, see [ChangeLog.txt](ChangeLog.txt).
   of small nonempty and explicitly restricted model spaces; check
   rejected-state accounting, failure policies, coordinate certificates,
   and identical fast/lean frequencies and transition counts.
+- Check central moments at extreme scales, near-equal lognormal moments,
+  exclusion masses, and range status codes; reconstruct ordered-logit
+  posterior and OLS forecast moments independently from all ranked models
+  in small model spaces. Verify XML serialization of OR diagnostics.

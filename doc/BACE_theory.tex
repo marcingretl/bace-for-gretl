@@ -215,6 +215,43 @@ reported for probit models. These regressor-level ORs should not be
 confused with the posterior \emph{model} odds ratios in
 Equation~\ref{eq:posterior_odds_ratio}.
 
+\paragraph{Log-domain evaluation of OR moments.}
+Let $m_r$ and $s_r$ be the model-specific coefficient estimate and
+standard error. The lognormal mean and standard deviation are evaluated
+via their natural logarithms,
+\begin{align}
+    a_r &= m_r+\tfrac12 s_r^2,\\
+    b_r &= a_r+\tfrac12\log\!\left(\exp(s_r^2)-1\right).
+\end{align}
+Small-argument expansions and equivalent large-argument expressions
+avoid subtracting nearly equal numbers or forming an unrepresentable
+exponential or variance. For example, for positive $v=s_r^2$,
+$\log(\exp(v)-1)=v+\log(1-\exp(-v))$; for very small $s_r$,
+$b_r=a_r+\log(s_r)+v/4+v^2/48+O(v^4)$.
+A zero standard error is represented as an exact zero SD.
+
+For two mixtures with log means $a_A,a_B$, log SDs $b_A,b_B$
+and visit-count weights $p,q$, define
+$\operatorname{LSE}(u_1,\ldots,u_k)=\log\sum_i\exp(u_i)$
+with the maximum argument factored out in the numerical evaluation.
+Equation~\eqref{eq:bace_stable_sd} is applied in the log domain:
+\begin{align}
+    a &= \operatorname{LSE}(a_A+\log p,a_B+\log q),\\
+    d &= \max(a_A,a_B)+\log(1-\exp(-|a_A-a_B|)),\\
+    b &= \tfrac12\operatorname{LSE}(2b_A+\log p,
+                  2b_B+\log q,2d+\log p+\log q).
+\end{align}
+When $a_A=a_B$ the between-mixture contribution is exactly zero.
+The implementation evaluates the last expression with a scaled log-norm
+so it need not form twice a very large log SD. The exclusion mass at OR
+one has log mean zero and SD zero. This yields the logarithm of the
+arithmetic posterior OR mean and the logarithm of its posterior SD,
+\emph{not} the posterior mean or SD of log OR. The ordinary moments are
+obtained by exponentiating only at the end. No model is removed, no
+coefficient is clipped and no posterior weight is changed on account of
+OR-moment overflow or underflow; the diagnostic fields described in
+Section~\ref{sec:outputs} preserve the log-scale information when available.
+
 \paragraph{Average marginal effects.}
 For a continuous regressor $x_j$, the average marginal effect on
 the probability of category $l$ in model $M_r$ is

@@ -1,0 +1,81 @@
+/*
+   BACE -- package implementing Bayesian Averaging of Classical Estimates for gretl
+   Copyright (C) 2018 Marcin Błażejowski and Jacek Kwiatkowski
+
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU General Public License as published by
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+   GNU General Public License for more details.
+
+   You should have received a copy of the GNU General Public License
+   along with this program. If not, see <http://www.gnu.org/licenses/>.
+   */
+
+function matrix BACE_log_mixture_update (const matrix A, const matrix B,
+                                         const matrix count_a, const matrix count_b)
+    # Mixture of nonnegative random variables represented by log(mean)
+    # and log(SD). A missing log(SD) with no failure flag means exact zero.
+    # Apply total variance in the log domain, not a difference of moments.
+    matrix out = A
+    loop j=1..rows(A)
+        scalar wa = count_a[j]
+        scalar wb = count_b[j]
+        if wb == 0
+            continue
+        elif wa == 0
+            out[j,] = B[j,]
+            continue
+        endif
+        scalar p = wa/(wa+wb)
+        scalar q = wb/(wa+wb)
+        scalar lp = log(p)
+        scalar lq = log(q)
+        scalar lm = NA
+        scalar between = NA
+        scalar lsd = NA
+        scalar badm = A[j,3] || B[j,3]
+        scalar bads = A[j,4] || B[j,4]
+        if !badm
+            scalar a = A[j,1]
+            scalar b = B[j,1]
+            if a == b
+                lm = a
+            else
+                scalar m = xmax(a,b)
+                scalar d = m-xmin(a,b)
+                if ok(d) && d < 0.5
+                    # Stable log of the convex combination for close
+                    # means, keeping tiny corrections around log(mean)=0.
+                    scalar small_weight = a > b ? q : p
+                    lm = m+BACE_log1p(-small_weight*BACE_one_minus_exp_neg(d))
+                else
+                    lm = BACE_logsum_pair(a+lp,b+lq)
+                endif
+                # sqrt(p*q)*|exp(a)-exp(b)| in the log domain.
+                between = (m+log(BACE_one_minus_exp_neg(d)))+0.5*(lp+lq)
+            endif
+            badm = !ok(lm-lm)
+        endif
+        if !badm && !bads
+            scalar sa = missing(A[j,2]) ? NA : A[j,2]+0.5*lp
+            scalar sb = missing(B[j,2]) ? NA : B[j,2]+0.5*lq
+            lsd = BACE_logsum_pair(BACE_logsum_pair(sa,sb,2),between,2)
+            bads = ok(lsd) && !ok(lsd-lsd)
+        else
+            bads = 1
+        endif
+        out[j,] = {lm,lsd,badm,bads}
+        if badm
+            out[j,1] = NA
+        endif
+        if bads
+            out[j,2] = NA
+        endif
+    endloop
+    return out
+end function

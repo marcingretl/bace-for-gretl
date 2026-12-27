@@ -28,8 +28,6 @@ function void BACE_summary (bundle *M)
     series Yhat
     list xtab_l
     scalar yvals = M.model_type == "mlogit" ? nelem(M.yvals)-1 : 1
-    M.bhat_avg = transp(M.bhat_avg)
-    M.bvar_avg = transp(M.bvar_avg)
     if M.prior_name == "custom"
         title = cnameget(M.psi)
         M.psi = transp(M.psi)
@@ -53,40 +51,8 @@ function void BACE_summary (bundle *M)
             M.prob_corr_rank = corr(M.Numerical_Likelihood, M.mod_rank_prob)
         endif
     endif
-    M.Post_Results = transp(M.var_prob / NORM)
-    M.bhat_avg = M.bhat_avg / NORM
-    M.bvar_avg = M.bvar_avg / NORM
-    M.consthat_avg = M.consthat_avg / NORM
-    M.constvar_avg = M.constvar_avg / NORM
-    M.Yhat = M.Yhat / NORM
-    if M.with_const == 1
-        if M.model_type == "mlogit"
-            M.bhat_avg = transp(M.consthat_avg) ~ M.bhat_avg
-            M.bvar_avg = transp(M.constvar_avg) ~ M.bvar_avg
-        else
-            M.bhat_avg = M.consthat_avg ~ M.bhat_avg
-            M.bvar_avg = M.constvar_avg ~ M.bvar_avg
-        endif
-        M.bhat_avg = transp(vec(transp(M.bhat_avg)))
-        M.bvar_avg = transp(vec(transp(M.bvar_avg)))
-        tmpm = M.Post_Results
-        loop i=1..yvals-1
-            M.Post_Results = M.Post_Results | {1} | tmpm
-        endloop
-        M.Post_Results = {1} | M.Post_Results
-    else
-        M.bhat_avg = transp(vec(transp(M.bhat_avg)))
-        M.bvar_avg = transp(vec(transp(M.bvar_avg)))
-        tmpm = M.Post_Results
-        loop i=1..yvals-1
-            M.Post_Results = M.Post_Results | tmpm
-        endloop
-    endif
-    if M.limited_y && M.ordered
-        M.cutshat_avg = M.cutshat_avg / NORM
-        M.cutsvar_avg = M.cutsvar_avg / NORM
-    endif
-
+    # Coefficient, cut-point and fitted-value moments are already
+    # normalized in BACE_collect_results(); no raw-square subtraction.
     # Average model size (including matrix for plot)
     M.mod_size = sum(M.mod_sizes[,1] .* M.mod_sizes[,2])
     M.mod_sizes[,2] = M.mod_sizes[,2] / NORM
@@ -203,16 +169,7 @@ function void BACE_summary (bundle *M)
         M.models_probs_percents = percents1 | M.models_probs_percents
     endif
 
-    # We construct Post_Results matrix
-    matrix bvar = sqrt(M.bvar_avg - M.bhat_avg.^2)
-    matrix tmp = M.bhat_avg' ~ bvar'
-    M.Post_Results = M.Post_Results ~ tmp
-    tmp = M.Post_Results[,2] ./ M.Post_Results[,1]
-    M.Post_Results = M.Post_Results ~ tmp
-    #tmp = sqrt((M.Post_Results[,3] .* M.Post_Results[,3] .+ M.Post_Results[,2] .* M.Post_Results[,2]) ./ M.Post_Results[,1] .- M.Post_Results[,4] .* M.Post_Results[,4])
-    #printf "\n Różnica: %f \n",sum(tmp - sqrt((M.Post_Results[,3].^2 .+ M.Post_Results[,2].^2) ./ M.Post_Results[,1] .- M.Post_Results[,4].^2))
-    tmp = sqrt((M.Post_Results[,3].^2 .+ M.Post_Results[,2].^2) ./ M.Post_Results[,1] .- M.Post_Results[,4].^2)
-    M.Post_Results = M.Post_Results ~ tmp
+    # Label the already-finalized coefficient moments.
     title = defarray("PIP", "Mean", "Std.Dev.", "Cond.Mean", "Cond.Std.Dev.")
     cnameset(M.Post_Results, title)
     if M.model_type == "mlogit"
@@ -225,49 +182,50 @@ function void BACE_summary (bundle *M)
         rnameset(M.Post_Results, M.all_names_sp_m)
     endif
     if M.limited_y && M.ordered
-        matrix bvar = sqrt(M.cutsvar_avg - M.cutshat_avg.^2)
-        matrix M.cuts_avg = M.cutshat_avg ~ bvar
         title = defarray("Mean", "Std.Dev.")
         cnameset(M.cuts_avg, title)
         rnameset(M.cuts_avg, M.cuts_names)
     endif
 
-    # oddsratios
-    if M.estimator == "logit" && !M.multinomial
-        # ORs are reported for binary and ordered logit, not for probit models.
-        # Delta method: sqrt(gradient^2 \times variance)
-        # Historical reference only: the formula below is not the delta method.
-        # The former delta-method formula is replaced by model-specific OR moments.
-        # Model-averaged OR: an excluded regressor has OR=1, not OR=0.
-        # Included-model moments use the normal approximation for coefficients.
-        matrix p
-        if M.with_const == 1
-            p = M.Post_Results[2:end,1]
-            title = rnameget(M.Post_Results)[2:end]
-        elif M.with_const == 2
-            p = M.Post_Results[1:end-1,1]
-            title = rnameget(M.Post_Results)[1:end-1]
-        else
-            p = M.Post_Results[,1]
-            title = rnameget(M.Post_Results)
+    # Do not silently interpret an unavailable positive-weight moment as zero.
+    matrix valid_coef = selifr(M.Post_Results[,2:5], M.Post_Results[,1] .> 0)
+    if nelem(valid_coef) && sum(ok(vec(valid_coef))) != nelem(valid_coef)
+        printf "\nWARNING: some included coefficient moments are unavailable or outside the numerical range.\n"
+    endif
+    if M.limited_y && M.ordered
+        if sum(ok(vec(M.cuts_avg))) != nelem(M.cuts_avg)
+            printf "\nWARNING: some cut-point moments are unavailable or outside the numerical range.\n"
         endif
-        matrix or_mean = 1 + M.or_extra_mean / NORM
-        matrix or_var = 1 + M.or_extra_second / NORM - or_mean.^2
-        # Guard against tiny negative variances from floating-point rounding.
-        loop i=1..rows(or_var)
-            if missing(or_var[i])
-                printf "\nWARNING: undefined OR variance for %s\n", title[i]
-                printf "OR mean: %g\n", or_mean[i]
-            elif or_var[i] < 0 && or_var[i] > -1.0e-10
-                or_var[i] = 0
-            endif
-        endloop
-        M.oddsratios = p ~ or_mean ~ sqrt(or_var)
-        rnameset(M.oddsratios, title)
-        title = defarray("PIP", "odds ratio", "Std.Dev.")
-        cnameset(M.oddsratios, title)
-        delete M.or_extra_mean
-        delete M.or_extra_second
+    endif
+
+    # Odds ratios: log-space means and central standard deviations.
+    # Preserve the three-column public matrix, and expose finite log
+    # moments even when the ordinary numbers overflow or underflow.
+    if M.estimator == "logit" && !M.multinomial
+        matrix counts_or = M.var_prob'
+        strings or_names = M.all_names_sp_m
+        if M.with_const == 1
+            or_names = or_names[2:end]
+        elif M.with_const == 2
+            counts_or = counts_or[1:end-1]
+            M.or_state = M.or_state[1:end-1,]
+            or_names = or_names[1:end-1]
+        endif
+        bundle OR = BACE_or_results(M.or_state, counts_or, NORM)
+        M.oddsratios = OR.raw
+        M.log_oddsratios = OR.logs
+        M.oddsratio_status = OR.status
+        rnameset(M.oddsratios, or_names)
+        rnameset(M.log_oddsratios, or_names)
+        rnameset(M.oddsratio_status, or_names)
+        cnameset(M.oddsratios, defarray("PIP", "odds ratio", "Std.Dev."))
+        cnameset(M.log_oddsratios, defarray("PIP", "log mean", "log Std.Dev."))
+        cnameset(M.oddsratio_status, defarray("Mean status", "SD status"))
+        scalar out_of_range = sum(vec(M.oddsratio_status .>= 2))
+        if out_of_range
+            printf "\nWARNING: %d odds-ratio moment(s) outside the ordinary numerical range; inspect log_oddsratios and oddsratio_status.\n", out_of_range
+        endif
+        delete M.or_state
     endif
 
     # Model-averaged average marginal effects (AMEs).
@@ -275,13 +233,15 @@ function void BACE_summary (bundle *M)
     # A 1 in the accompanying type matrix denotes a 0-to-1 discrete change;
     # all other effects are average derivatives with respect to the regressor.
     if M.limited_y && !M.multinomial && (M.estimator == "logit" || M.estimator == "probit")
-        matrix M.marginal_effects = M.mfx_sum / NORM
+        matrix M.marginal_effects = M.mfx_avg
         matrix M.marginal_effects_type = M.mfx_binary
         strings mfx_names = rnameget(M.Post_Results)
         if M.with_const == 1
             mfx_names = mfx_names[2:end]
         elif M.with_const == 2
             mfx_names = mfx_names[1:end-1]
+            M.marginal_effects = M.marginal_effects[1:end-1,]
+            M.marginal_effects_type = M.marginal_effects_type[1:end-1,]
         endif
         rnameset(M.marginal_effects, mfx_names)
         rnameset(M.marginal_effects_type, mfx_names)
@@ -296,7 +256,7 @@ function void BACE_summary (bundle *M)
         endif
         cnameset(M.marginal_effects, mfx_titles)
         cnameset(M.marginal_effects_type, defarray("Discrete 0/1"))
-        delete M.mfx_sum
+        delete M.mfx_avg
         delete M.mfx_binary
     endif
 
@@ -337,7 +297,7 @@ function void BACE_summary (bundle *M)
 
     # Forecasts
     if M.Npredict
-        M.Yhat_predict_avg = M.Yhat_avg / NORM
+        M.Yhat_predict_avg = M.forecast_mean
         if M.limited_y
             if M.ordered
                 M.Yhat_predict_avg = M.yvalues[imaxr(M.Yhat_predict_avg)]
@@ -345,8 +305,7 @@ function void BACE_summary (bundle *M)
                 M.Yhat_predict_avg = M.yvals[imaxr(M.Yhat_predict_avg)]
             endif
         endif
-        M.Yhat_predict_var_avg = M.Yhat_var_avg / NORM
-        M.Yhat_predict_var_avg = sqrt(M.Yhat_predict_var_avg - M.Yhat_predict_avg .^ 2)
+        M.Yhat_predict_var_avg = M.forecast_sd
         M.prediction = M.Y_mat_predict ~ M.Yhat_predict_avg ~ M.Yhat_predict_var_avg
         title = defarray(M.Y_name, "Mean", "Std.Dev")
         if M.censored_y
@@ -405,15 +364,11 @@ function void BACE_summary (bundle *M)
         delete M.a
     endif
     delete M.b
-    delete M.bhat_avg
-    delete M.bvar_avg
     delete M.X_list
     delete M.N
     delete M.bic_correction
     delete M.bhat_tmp
-    delete M.bvar_tmp
-    delete M.consthat_avg
-    delete M.constvar_avg
+    delete M.bsd_tmp
     delete M.ModelTypes
     delete M.BicTypes
     delete M.ModelPriorTypes
@@ -425,11 +380,10 @@ function void BACE_summary (bundle *M)
         delete M.Y_mat_predict
         delete M.Yhat_predict_avg
         delete M.Yhat_predict_var_avg
+        delete M.Yhat_predict_sd
+        delete M.forecast_mean
+        delete M.forecast_sd
         catch delete M.ess
-    endif
-    if M.limited_y && M.ordered
-        delete M.cutsvar_avg
-        delete M.cutshat_avg
     endif
 
     BACE_print_status(null, 1, 10)

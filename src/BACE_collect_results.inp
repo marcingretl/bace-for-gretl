@@ -24,7 +24,7 @@ function void BACE_collect_results (bundle *M, bundle *known_models,
        Function collects results from MC3 experiment.
     */
     BACE_print_status("Collecting results", 0)
-    matrix idx, var_idx, bhat, bvar, mod_struct, models_probs, tmp_var_idx
+    matrix idx, var_idx, mod_struct, models_probs
     matrix model_estimates, model_cuts, model_yhat, model_forecast
     scalar nr, mod_struct_sum, model_id
     scalar fast = M.mode == "fast"
@@ -36,17 +36,12 @@ function void BACE_collect_results (bundle *M, bundle *known_models,
         Replay = M
     endif
     scalar weight = 0
-    scalar with_const = 0
     scalar yhat_shift = 0
     scalar yvals = M.model_type == "mlogit" ? nelem(M.yvals)-1 : 1
-    if M.with_const == 1
-        matrix bhat_avg = zeros(M.k+1, yvals)
-        matrix bvar_avg = zeros(M.k+1, yvals)
-        with_const = 1
-    else
-        matrix bhat_avg = zeros(M.k, yvals)
-        matrix bvar_avg = zeros(M.k, yvals)
-    endif
+    scalar with_const = M.with_const == 1
+    scalar ncoef = M.k + with_const
+    matrix coef_state = zeros(ncoef*yvals,3)
+    scalar total_weight = 0
     matrix mod_sizes = zeros(M.k)
     matrix var_prob = zeros(1, M.k)
     # Marginal effects are defined for binary/ordered logit and probit.
@@ -55,7 +50,7 @@ function void BACE_collect_results (bundle *M, bundle *known_models,
     if do_mfx
         scalar mfx_ncat = M.ordered ? nelem(M.yvalues) : 2
         scalar mfx_ncuts = mfx_ncat - 1
-        matrix mfx_sum = zeros(M.k, mfx_ncat)
+        matrix mfx_mean = zeros(M.k, mfx_ncat)
         matrix mfx_binary = zeros(M.k, 1)
         # Read the candidate series in exactly the same order as estimation.
         # Automatic 0/1 detection is restricted to models without Y lags.
@@ -81,10 +76,9 @@ function void BACE_collect_results (bundle *M, bundle *known_models,
     if M.estimator == "logit" && !M.multinomial
         # ORs are meaningful for binary logit and proportional-odds ordered logit.
         # Ordered probit is excluded: exp(beta) is not an odds ratio in probit.
-        # Accumulate the excess over OR=1 for included regressors.
-        # Model weights and within-model standard errors are both accounted for.
-        matrix or_extra_mean = zeros(M.k)
-        matrix or_extra_second = zeros(M.k)
+        # Accumulate conditional log means and log SDs. The exclusion
+        # point mass at OR=1 is added only after the inclusion counts are known.
+        matrix or_state = zeros(M.k,4)
     endif
     if M.do_joint
         matrix jointness_m = zeros(M.k, M.k)
@@ -97,14 +91,13 @@ function void BACE_collect_results (bundle *M, bundle *known_models,
         else
             Yhat_avg = zeros(M.Npredict)
         endif
-        Yhat_var_avg = zeros(M.Npredict)
+        matrix forecast_state = zeros(M.Npredict,3)
     endif
     if M.limited_y && M.multinomial
         Yhat = zeros($nobs, yvals+1)
     elif M.limited_y && M.ordered
         Yhat = zeros($nobs, nelem(M.yvalues))
-        matrix cutshat_avg = zeros(M.cuts)
-        matrix cutsvar_avg = zeros(M.cuts)
+        matrix cut_state = zeros(M.cuts,3)
     else
         Yhat = zeros($nobs)
     endif
@@ -168,7 +161,7 @@ function void BACE_collect_results (bundle *M, bundle *known_models,
             if M.model_type == "mlogit"
                 var_idx = transp(mshape(var_idx', yvals*nelem(var_idx), 1))
             endif
-            M.mod_rank_estimates[i] = model_estimates[,1] ~ sqrt(model_estimates[,2]) ~ transp(var_idx)
+            M.mod_rank_estimates[i] = model_estimates[,1] ~ model_estimates[,2] ~ transp(var_idx)
         endif
         # The cut-point-only model has no slope estimates but has a valid
         # evidence approximation and estimated cut points.
@@ -178,7 +171,7 @@ function void BACE_collect_results (bundle *M, bundle *known_models,
             M.mod_rank_bic[i] = -2 * (M.mod_rank_prob[i] - M.model_prior_log[sum(mod_struct)+1])
         endif
         if M.limited_y && M.ordered
-            M.mod_rank_cuts_estimates[i] = model_cuts[,1] ~ sqrt(model_cuts[,2])
+            M.mod_rank_cuts_estimates[i] = model_cuts[,1] ~ model_cuts[,2]
         endif
     endloop
 
@@ -216,7 +209,7 @@ function void BACE_collect_results (bundle *M, bundle *known_models,
             Replay.k_new = model_id == M.Nrep+1 ? initial_k : mod_struct_sum
             Replay.Yhat = {}
             Replay.bhat_tmp = {}
-            Replay.bvar_tmp = {}
+            Replay.bsd_tmp = {}
             fit_ok = BACE_estimate(&Replay, 1, 1)
             if !fit_ok || !nelem(Replay.Yhat)
                 funcerr sprintf("BACE: could not reproduce fitted values in lean mode: %s", Replay.fit_error)
@@ -225,7 +218,7 @@ function void BACE_collect_results (bundle *M, bundle *known_models,
             # Fail rather than mix predictions from a materially different fit
             # with the coefficients stored during MC3.
             matrix saved_estimates = models_estimates[model_id]
-            matrix replay_estimates = Replay.bhat_tmp ~ Replay.bvar_tmp
+            matrix replay_estimates = Replay.bhat_tmp ~ Replay.bsd_tmp
             if rows(saved_estimates) != rows(replay_estimates) || cols(saved_estimates) != cols(replay_estimates)
                 funcerr "BACE: inconsistent replay coefficient dimensions in lean mode"
             endif
@@ -237,9 +230,11 @@ function void BACE_collect_results (bundle *M, bundle *known_models,
                     funcerr "BACE: inconsistent missing estimates in lean mode"
                 endif
                 if sum(valid)
-                    matrix err_vec = selifr(replay_vec, valid) - selifr(saved_vec, valid)
-                    if max(abs(err_vec) ./ (1 + abs(selifr(saved_vec, valid)))) > 1.0e-7
-                        funcerr "BACE: replay coefficients or variances differ from MC3 in lean mode"
+                    matrix saved = selifr(saved_vec, valid)
+                    matrix reproduced = selifr(replay_vec, valid)
+                    matrix scale = 1 + abs(saved)
+                    if max(abs(reproduced ./ scale - saved ./ scale)) > 1.0e-7
+                        funcerr "BACE: replay coefficients or standard errors differ from MC3 in lean mode"
                     endif
                 endif
             endif
@@ -247,11 +242,11 @@ function void BACE_collect_results (bundle *M, bundle *known_models,
             if M.Npredict
                 # Every estimable model contributes forecasts, including
                 # specifications with only an intercept or cut points.
-                model_forecast = Replay.Yhat_predict ~ Replay.Yhat_predict_var
+                model_forecast = Replay.Yhat_predict ~ Replay.Yhat_predict_sd
                 # Preserve the legacy scratch fields in the returned bundle.
                 if model_id == last_fitted_model
                     M.Yhat_predict = Replay.Yhat_predict
-                    M.Yhat_predict_var = Replay.Yhat_predict_var
+                    M.Yhat_predict_sd = Replay.Yhat_predict_sd
                     restored_last_forecast = 1
                 endif
             endif
@@ -269,43 +264,41 @@ function void BACE_collect_results (bundle *M, bundle *known_models,
         endif
 
         if nelem(model_estimates)
-            bhat = {}
-            bhat = model_estimates[,1]
-            if M.model_type == "mlogit"
-                nr = with_const + mod_struct_sum
-                bhat = mshape(bhat, nr, yvals)
-                bvar = mshape(model_estimates[,2], nr, yvals)
-                loop j=1..yvals
-                    bhat_avg[var_idx, j] += weight * bhat[,j]
-                    bvar_avg[var_idx, j] += weight * (bvar[,j] + bhat[,j] .^ 2)
-                endloop
-            else
-                bhat_avg[var_idx] += weight * bhat
-                bvar_avg[var_idx] += weight * (model_estimates[,2] + bhat .^ 2)
-            endif
+            # Counts prior to this model, in coefficient order. Retain
+            # conditional moments for included coefficients; add the zero
+            # mass only once, when all PIPs are known.
+            matrix previous = with_const ? {total_weight} | var_prob' : var_prob'
+            matrix selected_counts = previous[var_idx]
+            scalar nr = nelem(var_idx)
+            loop j=1..yvals
+                matrix coef_idx = (j-1)*ncoef + var_idx
+                matrix this_coef = model_estimates[(j-1)*nr+1:j*nr,]
+                coef_state[coef_idx,] = BACE_mixture_update(coef_state[coef_idx,], this_coef, selected_counts, weight)
+            endloop
 
             if M.estimator == "logit" && !M.multinomial && mod_struct_sum
                 # In ordered logit, the cut-point estimates have already been removed
                 # from model_estimates before this loop.
                 # Under the normal approximation for beta, exp(beta) is lognormal.
-                # Excluded variables have OR=1, so only deviations from 1 are summed.
+                # Excluded variables have OR=1; they are mixed in at the end.
                 matrix or_idx = selifc(seq(1, M.k), mod_struct)
                 matrix or_beta = model_estimates[,1]
-                matrix or_var = model_estimates[,2]
+                matrix or_sd = model_estimates[,2]
                 if M.with_const == 1
                     # The always-included constant is the first coefficient.
                     or_beta = or_beta[2:]
-                    or_var = or_var[2:]
+                    or_sd = or_sd[2:]
                 elif M.with_const == 2 && rows(or_beta) == mod_struct_sum + 1
                     # An automatically estimated constant can be placed last.
                     or_beta = or_beta[1:mod_struct_sum]
-                    or_var = or_var[1:mod_struct_sum]
+                    or_sd = or_sd[1:mod_struct_sum]
                 endif
                 if nelem(or_beta) != mod_struct_sum
                     funcerr "BACE: inconsistent coefficients in odds-ratio averaging"
                 endif
-                or_extra_mean[or_idx] += weight * (exp(or_beta + 0.5*or_var) - 1)
-                or_extra_second[or_idx] += weight * (exp(2*or_beta + 2*or_var) - 1)
+                matrix OR_component = BACE_or_component(or_beta, or_sd)
+                matrix or_counts = var_prob[or_idx]'
+                or_state[or_idx,] = BACE_log_mixture_update(or_state[or_idx,], OR_component, or_counts, weight*ones(nelem(or_idx)))
             endif
 
             if do_mfx && mod_struct_sum
@@ -405,15 +398,15 @@ function void BACE_collect_results (bundle *M, bundle *known_models,
                             mfx_contrib[2] = delta
                         endif
                     endif
-                    mfx_sum[ix,] += weight * mfx_contrib
+                    scalar mfx_count = var_prob[ix]
+                    scalar tot = mfx_count+weight
+                    mfx_mean[ix,] = BACE_blend_mean(mfx_mean[ix,], mfx_contrib, {mfx_count/tot}, {weight/tot})
                 endloop
             endif
         endif
         # Cut points exist even when all slope coefficients are excluded.
         if M.limited_y && M.ordered
-            matrix cut_beta = model_cuts[,1]
-            cutshat_avg += weight * cut_beta
-            cutsvar_avg += weight * (model_cuts[,2] + cut_beta.^2)
+            cut_state = BACE_mixture_update(cut_state, model_cuts, total_weight*ones(M.cuts), weight)
         endif
         if mod_struct_sum
             mod_sizes[mod_struct_sum] += weight
@@ -422,28 +415,31 @@ function void BACE_collect_results (bundle *M, bundle *known_models,
         endif
         var_prob += weight * mod_struct
 
-        # Yhat
+        # Normalized fitted means avoid weighted raw sums. For lagged
+        # models preserve the existing alignment (leading zero padding).
+        scalar next_weight = total_weight+weight
+        scalar pa = total_weight/next_weight
+        scalar pb = weight/next_weight
         if M.y_lag
             yhat_shift = rows(Yhat) - rows(model_yhat)
-            Yhat[1+yhat_shift:end] += weight * model_yhat
-        else
-            Yhat += weight * model_yhat
+            if yhat_shift
+                model_yhat = zeros(yhat_shift,cols(model_yhat)) | model_yhat
+            endif
         endif
+        Yhat = BACE_blend_mean(Yhat, model_yhat, {pa}, {pb})
 
         if M.do_joint
             jointness_m = upper(jointness_m .+ weight * ((mod_struct .* mod_struct') .> 0))
         endif
 
         if M.Npredict
-            if nelem(model_forecast) > 0
-                if M.limited_y && (M.ordered || M.multinomial)
-                    Yhat_avg += weight * model_forecast[,1:end-1]
-                else
-                    Yhat_avg += weight * model_forecast[,1]
-                endif
-                Yhat_var_avg += weight * model_forecast[,end]
+            if M.limited_y && (M.ordered || M.multinomial)
+                Yhat_avg = BACE_blend_mean(Yhat_avg, model_forecast[,1:end-1], {pa}, {pb})
+            else
+                forecast_state = BACE_mixture_update(forecast_state, model_forecast, total_weight*ones(M.Npredict), weight)
             endif
         endif
+        total_weight = next_weight
 
         # Flushing output - showing progress
         if M.show_progress && i == percentage
@@ -462,39 +458,35 @@ function void BACE_collect_results (bundle *M, bundle *known_models,
             funcerr sprintf("BACE: could not reproduce the last forecast in lean mode: %s", Replay.fit_error)
         endif
         M.Yhat_predict = Replay.Yhat_predict
-        M.Yhat_predict_var = Replay.Yhat_predict_var
+        M.Yhat_predict_sd = Replay.Yhat_predict_sd
     endif
 
     #############################################
     # We save collected results in the bundle M #
     #############################################
 
-    # Coefficients and variances
-    if M.with_const == 1
-        M.bhat_avg = bhat_avg[2:,]
-        M.bvar_avg = bvar_avg[2:,]
-        M.consthat_avg = bhat_avg[1,]
-        M.constvar_avg = bvar_avg[1,]
-    else
-        M.bhat_avg = bhat_avg
-        M.bvar_avg = bvar_avg
-    endif
-    if M.limited_y && M.ordered
-        M.cutshat_avg = cutshat_avg
-        M.cutsvar_avg = cutsvar_avg
+    if total_weight != M.Nrep-M.Nburn
+        funcerr "BACE: inconsistent total weight in posterior moments"
     endif
 
-    # Probability of variables
+    # Finalize conditional and unconditional coefficient moments. Rows
+    # already follow the same equation-major order as the coefficient list.
+    matrix counts = with_const ? {total_weight} | var_prob' : var_prob'
+    matrix counts_all = vec(counts * ones(1,yvals))
     M.var_prob = var_prob
-    if M.estimator == "logit" && !M.multinomial
-        # Store unnormalised OR moments for BACE_summary().
-        M.or_extra_mean = or_extra_mean
-        M.or_extra_second = or_extra_second
+    M.Post_Results = BACE_mixture_results(coef_state, counts_all, total_weight)
+    if M.limited_y && M.ordered
+        matrix cut_avg = (cut_state[,1]+cut_state[,2]) ~ cut_state[,3]
+        M.cuts_avg = ok(cut_avg-cut_avg) ? cut_avg : NA
     endif
 
-    # Marginal effects are normalised and labelled in BACE_summary().
+    if M.estimator == "logit" && !M.multinomial
+        M.or_state = or_state
+    endif
+
     if do_mfx
-        M.mfx_sum = mfx_sum
+        # Mix with the exclusion mass at zero, without raw weighted sums.
+        M.mfx_avg = (var_prob'/total_weight) .* mfx_mean
         M.mfx_binary = mfx_binary
     endif
 
@@ -503,10 +495,23 @@ function void BACE_collect_results (bundle *M, bundle *known_models,
         M.jointness_m = jointness_m
     endif
 
-    # Forecasts
+    # Use normalized means and central SDs in the summary. Reconstruct
+    # the historical raw-sum fields only for backward compatibility.
     if M.Npredict
-        M.Yhat_avg = Yhat_avg
-        M.Yhat_var_avg = Yhat_var_avg
+        if M.limited_y && (M.ordered || M.multinomial)
+            M.forecast_mean = Yhat_avg
+            M.forecast_sd = NA*ones(M.Npredict)
+            M.Yhat_var_avg = NA*ones(M.Npredict)
+            M.Yhat_predict_var = NA*ones(M.Npredict)
+        else
+            matrix fmean = forecast_state[,1]+forecast_state[,2]
+            M.forecast_mean = ok(fmean-fmean) ? fmean : NA
+            M.forecast_sd = forecast_state[,3]
+            M.Yhat_var_avg = BACE_raw_second(M.forecast_mean,M.forecast_sd,total_weight)
+            M.Yhat_predict_var = BACE_raw_second(M.Yhat_predict,M.Yhat_predict_sd)
+        endif
+        matrix raw_sum = total_weight*M.forecast_mean
+        M.Yhat_avg = ok(raw_sum-raw_sum) ? raw_sum : NA
     endif
 
     # Models size distribution

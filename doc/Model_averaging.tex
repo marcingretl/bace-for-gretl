@@ -183,6 +183,46 @@ where $\E(\theta_r \mid y,M_r)$ and $\VAR(\theta_r \mid y,M_r)$
 are the OLS (or MLE) estimates of $\theta_r$
 from model $M_r$ and $2^K$ denotes total model space.
 
+\paragraph{Numerically stable posterior moments.}
+The implementation uses the post-burn-in visit counts rather than
+expanding the chain or forming raw second moments. Suppose two mixtures
+with counts $n_A,n_B$, means $\mu_A,\mu_B$ and standard deviations
+$s_A,s_B$ are combined. Set $p=n_A/(n_A+n_B)$ and $q=n_B/(n_A+n_B)$.
+The law of total variance gives the update
+\begin{align}
+    \mu &= p\mu_A+q\mu_B,\\
+    s &= \left\|\left(\sqrt{p}\,s_A,\sqrt{q}\,s_B,
+             \sqrt{p}\sqrt{q}\,(\mu_B-\mu_A)\right)\right\|_2.
+    \label{eq:bace_stable_sd}
+\end{align}
+The norm is evaluated after scaling its arguments by their maximum
+absolute value; differences and weighted means are also evaluated in
+scaled or centred form when needed. The coefficient cache retains
+standard errors, not their squares. The recursion avoids the cancellation
+in $\E(\theta^2\mid y)-\E(\theta\mid y)^2$ and permits representable
+standard deviations even if their squares cannot be represented.
+The first included estimate serves as a reference for the conditional
+mean, preserving precision when the estimates have a large common offset.
+
+For a coefficient with inclusion probability $\pi$, conditional mean
+$\mu_I$ and conditional standard deviation $s_I$, the excluded model
+contributes a point mass at zero. Thus
+\begin{equation}
+    \mu=\pi\mu_I,\qquad
+    s=\left\|\left(\sqrt{\pi}\,s_I,
+             \sqrt{\pi}\sqrt{1-\pi}\,\mu_I\right)\right\|_2.
+\end{equation}
+The exclusion probability is computed directly from the exclusion count.
+If $\pi=0$, the unconditional mean and standard deviation are both zero,
+and the conditional moments are undefined. Cut points and continuous
+forecast moments use the same mixture recursion without an exclusion mass.
+Fitted values, categorical forecast probabilities and AMEs are averaged
+using normalized weights. The original model-specific forecast standard
+error convention is not changed. The recursion is algebraically equivalent
+to the moment formulas above, subject to finite-precision arithmetic;
+unrepresentable intermediate or final moments are reported as missing,
+not replaced with an arbitrary finite value.
+
 Following \cite{Ley_Steel_jae_2009}, let us assume that
 each regressor enters a model independently of the others
 with a prior probability $\psi \in [0, 1]$ (the prior

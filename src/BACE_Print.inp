@@ -258,6 +258,16 @@ function void BACE_Print (bundle *MODEL)
         print "Posterior odds ratios:"
         odds_avg = mreverse(msortby(M.oddsratios, 1))
         printf "%15f", odds_avg
+        # Old saved bundles may not have log-domain diagnostics.
+        if inbundle(M, "oddsratio_status") && inbundle(M, "log_oddsratios")
+            if sum(vec(M.oddsratio_status .>= 2))
+                printf "\nSome ordinary OR moments are outside the numerical range.\n"
+                print "Posterior log odds-ratio moments (natural logarithms of mean and SD):"
+                matrix log_or = mreverse(msortby(M.log_oddsratios, 1))
+                printf "%15g", log_or
+                print "See oddsratio_status in the result bundle for range diagnostics."
+            endif
+        endif
     endif
 
     # Model-averaged average marginal effects (AMEs).

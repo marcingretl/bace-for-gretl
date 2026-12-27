@@ -1,0 +1,48 @@
+/*
+   BACE -- package implementing Bayesian Averaging of Classical Estimates for gretl
+   Copyright (C) 2018 Marcin Błażejowski and Jacek Kwiatkowski
+
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU General Public License as published by
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+   GNU General Public License for more details.
+
+   You should have received a copy of the GNU General Public License
+   along with this program. If not, see <http://www.gnu.org/licenses/>.
+   */
+
+function matrix BACE_mixture_update (const matrix A, const matrix B,
+                                      const matrix count, const scalar w)
+    # State A: reference, mean relative to reference, standard deviation.
+    # Component B: mean, standard deviation. Counts refer to A, not B.
+    # Centre at the first positive-weight component to retain precision
+    # for nearly equal, large means. Rebase at zero if a difference from
+    # the reference is outside the floating-point range.
+    matrix first = (count .= 0)
+    matrix p = count ./ (count+w)
+    matrix q = w ./ (count+w)
+    matrix ref = first ? B[,1] : A[,1]
+    matrix ma = first ? 0 : A[,2]
+    matrix mb = B[,1]-ref
+    matrix rebase = !ok(mb-mb) .* ok(B[,1]-B[,1]) .* ok(ref-ref)
+    ma = rebase ? ref+ma : ma
+    mb = rebase ? B[,1] : mb
+    ref = rebase ? 0 : ref
+    matrix mu = BACE_blend_mean(ma, mb, p, q)
+
+    # Total variance for two mixtures, evaluated as a norm of scaled SDs.
+    # The between-component term is sqrt(p*q)*(mb-ma).
+    matrix f = sqrt(p).*sqrt(q)
+    matrix d = mb-ma
+    matrix between = ok(d-d) ? f.*d : f.*mb-f.*ma
+    matrix sd = BACE_scaled_norm(sqrt(p).*A[,3] ~ sqrt(q).*B[,2] ~ between)
+    sd = first ? B[,2] : sd
+    # Missing component means must propagate, even on the first update.
+    sd = (ok(mu-mu) .* ok(sd-sd)) ? sd : NA
+    return ref ~ mu ~ sd
+end function

@@ -17,6 +17,17 @@ include src/BACE_exp_trunc_dist.inp
 include src/BACE_get_plot_outname.inp
 include src/BACE_contingency_heatmap.inp
 include src/BACE_coordinate_separation.inp
+include src/BACE_blend_mean.inp
+include src/BACE_scaled_norm.inp
+include src/BACE_mixture_update.inp
+include src/BACE_mixture_results.inp
+include src/BACE_log1p.inp
+include src/BACE_one_minus_exp_neg.inp
+include src/BACE_logsum_pair.inp
+include src/BACE_or_component.inp
+include src/BACE_log_mixture_update.inp
+include src/BACE_or_results.inp
+include src/BACE_raw_second.inp
 # public functions
 include src/BACE_Plot.inp
 include src/BACE_Print.inp

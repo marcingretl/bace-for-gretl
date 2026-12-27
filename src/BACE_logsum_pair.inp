@@ -1,0 +1,35 @@
+/*
+   BACE -- package implementing Bayesian Averaging of Classical Estimates for gretl
+   Copyright (C) 2018 Marcin Błażejowski and Jacek Kwiatkowski
+
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU General Public License as published by
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+   GNU General Public License for more details.
+
+   You should have received a copy of the GNU General Public License
+   along with this program. If not, see <http://www.gnu.org/licenses/>.
+   */
+
+function scalar BACE_logsum_pair (const scalar a, const scalar b,
+                                  const scalar power[1])
+    # log((exp(power*a)+exp(power*b))^(1/power)), power = 1 or 2.
+    # NA is the exact-zero sentinel here, NOT an unknown moment.
+    # Callers separately track log-domain failures. Never form power*a.
+    if missing(a)
+        return b
+    elif missing(b)
+        return a
+    endif
+    scalar m = xmax(a,b)
+    scalar d = m-xmin(a,b)
+    if missing(d) || d > 746/power
+        return m
+    endif
+    return m + BACE_log1p(exp(-power*d))/power
+end function

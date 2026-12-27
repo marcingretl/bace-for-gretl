@@ -547,6 +547,25 @@ specifications (see Section~\ref{sec:or_ame_theory}):
     (\texttt{PIP}, \texttt{odds ratio}, \texttt{Std.Dev.})
     for candidate regressors in binary or ordered logit models.
     It is not provided for probit or multinomial logit.
+  \item[\texttt{MODEL.log\_oddsratios}] A three-column matrix
+    with the same PIPs and row names as \texttt{MODEL.oddsratios},
+    followed by the natural logarithms of the arithmetic posterior OR
+    mean and SD, respectively. Neither quantity is the corresponding
+    moment of log OR. A zero SD has a missing log.
+  \item[\texttt{MODEL.oddsratio\_status}] Two columns, one each
+    for the mean and SD, with the following numerical status codes:
+    \begin{description}
+      \item[0] Positive ordinary moment represented in floating point.
+      \item[1] Exactly zero SD; its log is undefined.
+      \item[2] Ordinary moment overflow: the ordinary value is missing,
+        but its log is available.
+      \item[3] Positive ordinary moment underflowed to zero; its log
+        is available.
+      \item[4] The log moment itself could not be represented or evaluated.
+        Both the ordinary and log values are missing.
+    \end{description}
+    These codes concern numerical representation, not model validity or
+    posterior convergence. They do not affect model probabilities.
   \item[\texttt{MODEL.marginal\_effects}] A matrix with one
     row per candidate regressor and one column per outcome
     category, storing the model-averaged AMEs. This matrix
@@ -569,12 +588,19 @@ bundle, for example:
 \begin{lstlisting}
 res = BACE(psechoice, X, _(model_type="logit"))
 matrix OR  = res.oddsratios
+matrix logOR = res.log_oddsratios
+matrix OR_status = res.oddsratio_status
 matrix AME = res.marginal_effects
 matrix AME_type = res.marginal_effects_type
 \end{lstlisting}
 The \texttt{BACE\_Print()} function displays the corresponding
 sections when these matrices are available, without requiring
-additional option-bundle settings.
+additional option-bundle settings. If either ordinary OR moment is outside
+its representable range, the printed results also show the log-scale table.
+Legacy forecast scratch fields \texttt{Yhat\_avg}, \texttt{Yhat\_var\_avg}
+and \texttt{Yhat\_predict\_var} retain their historical raw-moment meaning
+(where representable). The final \texttt{prediction} matrix is calculated
+directly from normalized means and central SDs, not these raw fields.
 
 \subsubsection{\cmd{BACE\_Plot()}}\label{sec:BACE_Plot()}
 \cmd{BACE\_Plot()} is a function for producing graphs,

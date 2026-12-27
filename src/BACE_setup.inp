@@ -108,7 +108,7 @@ function void BACE_setup (bundle *M, int Norig)
         matrix M.Y_mat_predict = M.Y_mat[end-M.Npredict+1:end] # "out-of-sample" matrix of the dependent variable        
         M.Y_mat = M.Y_mat[1:end-M.Npredict]
         matrix M.Yhat_predict = zeros(M.Npredict) # vector of Y predictions in current draw
-        matrix M.Yhat_predict_var = zeros(M.Npredict) # vector of Y predictions in current draw (variances!!!)
+        matrix M.Yhat_predict_sd = zeros(M.Npredict) # model-specific forecast SD
         matrix M.Yhat_predict_avg = zeros(M.Npredict,1) # vector of Y predictions - average
         matrix M.Yhat_predict_var_avg = zeros(M.Npredict,1) # predicion variance
         matrix M.prediction = {} # matrix with prediction results
@@ -137,20 +137,16 @@ function void BACE_setup (bundle *M, int Norig)
     scalar M.lprob_old = 0 # natural logarithm of probability  of the old model
     scalar M.bic_correction = 0 # value for HBIC or IBIC_LEGACY calculation
     matrix M.bhat_tmp = {} # temporary column vector containing the estimated coefficients for the current model (candidates)
-    matrix M.bvar_tmp = {} # temporary column vector containing the variances of the coefficients for the current model (candidates)
+    matrix M.bsd_tmp = {} # temporary column vector containing the standard errors of the coefficients for the current model (candidates)
     matrix M.X_new_num = {} # vector containing numbers of variables in the new model
     matrix M.X_old_num = {} # vector containing numbers of variables in the old model
     matrix M.mod_struct_new = zeros(1, M.k) # 0-1 vector containing the structure of the current model
     matrix M.mod_struct_old = zeros(1, M.k) # 0-1 vector containing the structure of the current model
 
     # Posterior results
-    scalar M.consthat_avg = 0
-    scalar M.constvar_avg = 0
     scalar M.post_n_models = 0 # number of considered models
     scalar M.post_n_models_accepted = 0 # number of accepted models
     scalar M.empty_model_count = 0 # counter for empty model
-    matrix M.bhat_avg = zeros(M.k,1) # vector containing average values of coefficients (over MCMC)
-    matrix M.bvar_avg = zeros(M.k,1) # vector containing average values of variances of the coefficients (over MCMC)
     matrix M.Numerical_Likelihood = {} # column vector containing numerical probabilities for models
     matrix M.Post_Results = {} # matrix with all posterior results
     matrix M.mod_sizes = {} # Vector with models size distribution
@@ -164,8 +160,6 @@ function void BACE_setup (bundle *M, int Norig)
     matrices M.mod_rank_bic = array(M.Nrank) # BICs of models in ranking
     matrices M.mod_rank = array(M.Nrank) # structure of models in ranking
     if M.limited_y && M.ordered
-        matrix M.cutshat_avg = {}
-        matrix M.cutsvar_avg = {}
         matrix M.cuts_avg = {}
         matrices M.mod_rank_cuts_estimates = array(M.Nrank) # cuts estimates for models in ranking
     endif

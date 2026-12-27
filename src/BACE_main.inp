@@ -87,11 +87,11 @@ function string BACE_main (bundle *M)
     known_models[model_id] = model_nr
     models_structure[model_nr] = M.mod_struct_new
     models_lprob[model_nr] = M.lprob_new
-    models_estimates[model_nr] = M.bhat_tmp ~ M.bvar_tmp
+    models_estimates[model_nr] = M.bhat_tmp ~ M.bsd_tmp
     if fast
         models_yhat[model_nr] = M.Yhat
         if M.Npredict
-            models_forecasts[model_nr] = M.Yhat_predict ~ M.Yhat_predict_var
+            models_forecasts[model_nr] = M.Yhat_predict ~ M.Yhat_predict_sd
         endif
     endif
 
@@ -139,11 +139,11 @@ function string BACE_main (bundle *M)
                         known_models[model_id] = model_nr
                         models_structure[model_nr] = M.mod_struct_new
                         models_lprob[model_nr] = M.lprob_new
-                        models_estimates[model_nr] = M.bhat_tmp ~ M.bvar_tmp
+                        models_estimates[model_nr] = M.bhat_tmp ~ M.bsd_tmp
                         if fast
                             models_yhat[model_nr] = M.Yhat
                             if M.Npredict
-                                models_forecasts[model_nr] = M.Yhat_predict ~ M.Yhat_predict_var
+                                models_forecasts[model_nr] = M.Yhat_predict ~ M.Yhat_predict_sd
                             endif
                         endif
                     else

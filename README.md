@@ -106,6 +106,14 @@ matrix. Earlier BACE versions used the full information matrix together with
 an explicit sample-size penalty. Use `bic_type="ibic_legacy"` (5) to reproduce
 that calculation. The default HBIC (2) and the EBIC identifier (4) are unchanged.
 
+**Posterior moments (development version):** BACE averages standard
+errors using centered, scaled mixtures rather than differences of raw
+second moments. Binary and ordered logit retain the ordinary
+`oddsratios` matrix and also return `log_oddsratios` (log of the posterior
+arithmetic mean and log of the posterior SD) and `oddsratio_status`
+(range diagnostics). An unrepresentable ordinary OR moment does not
+exclude its model or change the model weights.
+
 ## Public functions
 
 | Function | Purpose |

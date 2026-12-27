@@ -211,7 +211,7 @@ M.k_new = 1
 scalar fit_ok = BACE_estimate(&M,0)
 assert(!fit_ok)
 assert(M.fit_error_kind == "weight" && strlen(M.fit_error) > 0)
-assert(nelem(M.bhat_tmp) == 0 && nelem(M.bvar_tmp) == 0 && missing(M.lprob_new))
+assert(nelem(M.bhat_tmp) == 0 && nelem(M.bsd_tmp) == 0 && missing(M.lprob_new))
 set seed 123456789
 err = BACE_main(&M)
 assert(strlen(err) > 0 && strstr(err,"non-finite log model weight") != "")

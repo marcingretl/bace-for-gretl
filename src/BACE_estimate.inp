@@ -17,12 +17,12 @@
 */
 function scalar BACE_fit_failure (bundle *M, const string kind,
                                   const string msg, const scalar code[0])
-    # No failed fit can furnish coefficients, variances, or a model weight.
+    # No failed fit can furnish coefficients, standard errors, or a model weight.
     M.fit_error_kind = kind
     M.fit_error = msg
     M.fit_error_code = code
     M.bhat_tmp = {}
-    M.bvar_tmp = {}
+    M.bsd_tmp = {}
     M.lprob_new = NA
     return 0
 end function
@@ -159,22 +159,22 @@ function scalar BACE_estimate (bundle *M, const bool get_predictions[1],
         if reorder_const
             scalar neq = M.multinomial ? nelem(M.yvals)-1 : 1
             matrix beta = mshape(raw_beta, nelem(X), neq)
-            matrix variance = mshape(raw_se.^2, nelem(X), neq)
+            matrix se = mshape(raw_se, nelem(X), neq)
             M.bhat_tmp = vec(beta[2:,] | beta[1,])
-            M.bvar_tmp = vec(variance[2:,] | variance[1,])
+            M.bsd_tmp = vec(se[2:,] | se[1,])
         else
             M.bhat_tmp = raw_beta
-            M.bvar_tmp = raw_se.^2
+            M.bsd_tmp = raw_se
         endif
 
         # OLS to MLE correction
         if ESTIMATOR == "ols"
             ols_to_mle_correct = $df/$nobs
-            M.bvar_tmp *= ols_to_mle_correct
+            M.bsd_tmp *= sqrt(ols_to_mle_correct)
         endif
 
-        if sum(ok(M.bhat_tmp-M.bhat_tmp)) != nelem(M.bhat_tmp) || sum(ok(M.bvar_tmp-M.bvar_tmp)) != nelem(M.bvar_tmp)
-            return BACE_fit_failure(&M, "moments", "non-finite coefficient estimates or variances")
+        if sum(ok(M.bhat_tmp-M.bhat_tmp)) != nelem(M.bhat_tmp) || sum(ok(M.bsd_tmp-M.bsd_tmp)) != nelem(M.bsd_tmp) || min(M.bsd_tmp) < 0
+            return BACE_fit_failure(&M, "moments", "invalid coefficient estimates or standard errors")
         endif
 
         if !replay
@@ -248,9 +248,11 @@ function scalar BACE_estimate (bundle *M, const bool get_predictions[1],
                 M.Yhat_predict = $fcast
             endif
             if !M.limited_y && ESTIMATOR != "tobit" && ESTIMATOR != "poisson"
-                M.Yhat_predict_var = ($fcse*ols_to_mle_correct).^2 + M.Yhat_predict.^2
+                # Keep the existing forecast standard-error scaling, but
+                # never square the individual forecast or its SD here.
+                M.Yhat_predict_sd = $fcse*ols_to_mle_correct
             else
-                M.Yhat_predict_var = ones(M.Npredict)*NA
+                M.Yhat_predict_sd = ones(M.Npredict)*NA
             endif
         endif
 

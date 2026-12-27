@@ -36,7 +36,8 @@ function void compare_bundle (const bundle A, const bundle B)
     strings mkeys = defarray("Post_Results", "IncProbs", "mod_sizes", \
       "models_probs_cum", "models_probs_cdf", "models_probs_percents", \
       "mod_rank_prob", "Numerical_Likelihood", "Yhat", "Yhat_index", \
-      "contingency", "jointness_m", "oddsratios", "marginal_effects", \
+      "contingency", "jointness_m", "oddsratios", "log_oddsratios", \
+      "oddsratio_status", "marginal_effects", \
       "marginal_effects_type", "cuts_avg", "prediction", "Yhat_avg", \
       "Yhat_var_avg", "Yhat_predict", "Yhat_predict_var")
     strings skeys = defarray("post_n_models", "post_n_models_accepted", \
@@ -165,6 +166,8 @@ test_case("mlogit", y_ordered, X, _(model_type="mlogit"), only_case)
 # estimator-specific forecasting implementation rather than new formulas.
 test_case("linear_no_const", y_linear, X, _(model_type="linear", with_const=0), only_case)
 test_case("linear_optional_const", y_linear, X, _(model_type="linear", with_const=2), only_case)
+test_case("logit_binary_optional_const", y_binary, X, _(model_type="logit", with_const=2), only_case)
+test_case("probit_binary_optional_const", y_binary, X, _(model_type="probit", with_const=2), only_case)
 test_case("mlogit_optional_const", y_ordered, X, _(model_type="mlogit", with_const=2), only_case)
 test_case("linear_forecast", y_linear, X, _(model_type="linear", Npredict=20), only_case)
 test_case("logit_binary_forecast", y_binary, X, _(model_type="logit", Npredict=20), only_case)

@@ -407,6 +407,11 @@ reports the PIP alongside changes in each response-category
 probability. For ordered probit the OR section is absent.
 The mathematical definitions are provided in
 Section~\ref{sec:or_ame_theory}.
+An overflowed OR moment is displayed as missing rather than as an
+arbitrary large number. The corresponding natural logarithm may still
+be available in the supplementary log-moment table and in
+\texttt{log\_oddsratios}; inspect \texttt{oddsratio\_status} to distinguish
+underflow, overflow, exact zero SD and unavailable log moments.
 
 The following excerpt comes from a separate ordered logit
 example with three candidate regressors, \texttt{pared},
