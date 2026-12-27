@@ -1,0 +1,57 @@
+/*
+   BACE -- package implementing Bayesian Averaging of Classical Estimates for gretl
+   Copyright (C) 2018 Marcin Błażejowski and Jacek Kwiatkowski
+
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU General Public License as published by
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+   GNU General Public License for more details.
+
+   You should have received a copy of the GNU General Public License
+   along with this program. If not, see <http://www.gnu.org/licenses/>.
+*/
+
+function scalar BACE_calibrate_prior (const scalar k, const scalar target,
+                                      const string dist, const scalar a,
+                                      const matrix logchoose)
+    # The nonempty conditional mean is monotone in log odds (Binomial)
+    # and decreasing in log(b) (Beta-Binomial). Bracket and bisect with a
+    # finite iteration limit; avoid raw gamma functions and 1-P(size=0).
+    scalar direction = dist == "Binomial" ? 1 : -1
+    scalar lo = -700
+    scalar hi = 700
+    matrix sizes = seq(1,k)'
+    matrix wlo = BACE_prior_size_pmf(BACE_prior_logweights(k,dist,lo,a),logchoose,2)
+    matrix whi = BACE_prior_size_pmf(BACE_prior_logweights(k,dist,hi,a),logchoose,2)
+    scalar flo = direction*(sum(sizes.*wlo)-target)
+    scalar fhi = direction*(sum(sizes.*whi)-target)
+    if !ok(flo-flo) || !ok(fhi-fhi) || flo > 0 || fhi < 0
+        funcerr "BACE: requested nonempty prior mean cannot be calibrated within numerical range"
+    endif
+    
+    scalar mid = 0
+    loop iter=1..100
+        mid = (lo+hi)/2
+        matrix w = BACE_prior_size_pmf(BACE_prior_logweights(k,dist,mid,a),logchoose,2)
+        scalar f = direction*(sum(sizes.*w)-target)
+        if abs(f) <= 1.0e-12*xmax(1,target) || hi-lo < 1.0e-12
+            break
+        elif f > 0
+            hi = mid
+        else
+            lo = mid
+        endif
+    endloop
+    
+    matrix w = BACE_prior_size_pmf(BACE_prior_logweights(k,dist,mid,a),logchoose,2)
+    if abs(sum(sizes.*w)-target) > 1.0e-9*xmax(1,target)
+        funcerr "BACE: requested nonempty prior mean was not attained"
+    endif
+    
+    return mid
+end function

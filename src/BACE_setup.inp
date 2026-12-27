@@ -62,6 +62,23 @@ function void BACE_setup (bundle *M, int Norig)
     endif
     M.X_list = X_list
 
+    # Dynamic candidates must have exactly the same estimation sample,
+    # even when some or all of the lagged dependent variables are absent.
+    # The caller retains the original sample, including the lag history;
+    # BACE_estimate creates its local lag series before applying this range.
+    if M.y_lag
+        smpl Y X_list --no-missing
+        if $datatype != 2
+            funcerr "BACE: missing lag history breaks the contiguous time-series sample"
+        endif
+    endif
+    scalar M.first_obs = $t1
+    scalar M.last_obs = $t2
+    scalar M.forecast_last_obs = $t2
+    if M.Npredict >= $nobs
+        funcerr "BACE: forecast horizon leaves no estimation observations"
+    endif
+
     ###############################################
     # Local variables							  #
     ###############################################
@@ -103,8 +120,7 @@ function void BACE_setup (bundle *M, int Norig)
 
     # In case of "out-of-sample" prediction
     if M.Npredict
-        scalar M.first_obs = $t1 #y_lag+1 # the first observation for smpl command
-        scalar M.last_obs = $tmax-M.Npredict # the last observation for smpl command
+        M.last_obs = M.forecast_last_obs-M.Npredict
         matrix M.Y_mat_predict = M.Y_mat[end-M.Npredict+1:end] # "out-of-sample" matrix of the dependent variable        
         M.Y_mat = M.Y_mat[1:end-M.Npredict]
         matrix M.Yhat_predict = zeros(M.Npredict) # vector of Y predictions in current draw
@@ -112,7 +128,7 @@ function void BACE_setup (bundle *M, int Norig)
         matrix M.Yhat_predict_avg = zeros(M.Npredict,1) # vector of Y predictions - average
         matrix M.Yhat_predict_var_avg = zeros(M.Npredict,1) # predicion variance
         matrix M.prediction = {} # matrix with prediction results
-        strings M.predict_obs_names = obslabel(seq($nobs-M.Npredict+1,$nobs)) # obs labels for forecasts
+        strings M.predict_obs_names = obslabel(seq(M.last_obs+1,M.forecast_last_obs)) # obs labels for forecasts
         smpl M.first_obs M.last_obs #$nobs-h_predict-y_lag #M.last_obs # setting sample
     else
         matrix M.Yhat_avg = {}
@@ -121,6 +137,25 @@ function void BACE_setup (bundle *M, int Norig)
         strings M.predict_obs_names = array(0)
     endif
     scalar M.N = $nobs
+    scalar M.estimation_nobs = M.N
+    if M.Npredict
+        # All competing models must share the training design. A category
+        # absent from training cannot have its parameter/cutpoint estimated.
+        if M.limited_y
+            scalar nc = M.ordered ? nelem(M.yvalues) : M.multinomial ? nelem(M.yvals) : 2
+            if nelem(uniq(Y)) != nc
+                funcerr "BACE: an outcome category is absent from the estimation sample after reserving the forecast horizon"
+            endif
+        endif
+        list Dlist = X_list
+        if M.with_const == 1 || M.ordered
+            Dlist = const Dlist
+        endif
+        matrix D = {Dlist}
+        if rows(D) < cols(D) || rank(D) < cols(D)
+            funcerr "BACE: the candidate design is rank deficient on the estimation sample after reserving the forecast horizon"
+        endif
+    endif
     # Precompute certificates on the actual estimation sample, once only.
     # Do not use any held-out observations to diagnose separation.
     matrix M.separation_flags = {}
@@ -170,53 +205,57 @@ function void BACE_setup (bundle *M, int Norig)
     if M.bic_type_name == "HBIC" || M.bic_type_name == "IBIC_LEGACY"
         M.bic_correction = log(.5*M.N/$pi)
     endif
+    matrix logchoose = BACE_logchoose(M.k)
     if M.prior_based_bic
         scalar M.mod_size_sd_prior_bic = NA
         scalar M.avg_model_size_bic = NA
-        matrix M.model_prior_bic_log = zeros(M.k+1)
-        loop i=0..M.k
-            M.model_prior_bic_log[i+1] = M.gamma * log(bincoeff(M.k,i)) * 0.5 # We divide by 2 bacause we need 0.5*BIC!!!
-        endloop
+        # Historical BACE EBIC convention: BIC + gamma*log(C(K,s)).
+        M.model_prior_bic_log = 0.5*M.gamma*logchoose
     endif
 
-    # Model prior
+    # Model prior: normalized per-mask probabilities in log space.
+    # No raw gamma functions or powers of tiny probabilities.
     matrix M.model_prior_log = zeros(M.k+1)
     string M.prior_name = M.ModelPriorTypes[M.model_prior+1]
-    if M.prior_name == "Binomial"
-        M.a = log(M.avg_model_size/M.k)
-        M.b = log(1 - M.avg_model_size/M.k)
-        if M.with_const == 1 || M.limited_y && M.ordered
-            tmp = M.avg_model_size/M.k
+    scalar allow_empty = M.with_const == 1 || M.ordered
+    scalar first = allow_empty ? 1 : 2
+    if M.prior_name == "Binomial" || M.prior_name == "Beta-Binomial"
+        scalar par
+        if allow_empty
+            if M.prior_name == "Binomial"
+                par = log(M.avg_model_size)-log(M.k-M.avg_model_size)
+            else
+                par = log(M.a)+log(M.k-M.avg_model_size)-log(M.avg_model_size)
+            endif
         else
-            tmp = fzero(BACE_exp_trunc_dist(tmp, M.k, M.avg_model_size, M.prior_name))
+            par = BACE_calibrate_prior(M.k,M.avg_model_size,M.prior_name,M.a,logchoose)
         endif
-        loop i=0..M.k
-            M.model_prior_log[i+1] = tmp^i * (1-tmp)^(M.k-i)
-        endloop
-    elif M.prior_name == "Beta-Binomial"
-        if M.with_const == 1 || M.limited_y && M.ordered
-            M.b = M.a*(M.k/M.avg_model_size - 1)
+        if M.prior_name == "Binomial"
+            # Keep the existing internal a,b log-probability convention.
+            if par >= 0
+                M.a = -BACE_log1p(exp(-par))
+                M.b = M.a-par
+            else
+                M.b = -BACE_log1p(exp(par))
+                M.a = M.b+par
+            endif
         else
-            loop while M.toler > 0
-                catch tmp = fzero(BACE_exp_trunc_dist(tmp, M.k, M.avg_model_size, M.prior_name, M.a), {100, -.00001}, M.toler)
-                if $error
-                    M.toler *= 10
-                else
-                    M.b = tmp
-                    M.toler = 0
-                endif
-            endloop
+            M.b = exp(par)
+            if !ok(M.b-M.b) || M.b <= 0
+                funcerr "BACE: Beta-Binomial hyperparameter b is outside the numerical range"
+            endif
         endif
-        loop i=0..M.k
-            M.model_prior_log[i+1] = (gammafun(i+M.a) * gammafun(M.k-i+M.b) / gammafun(M.a+M.k+M.b)) / (gammafun(M.a) * gammafun(M.b) / gammafun(M.a+M.b))
-        endloop
+        M.model_prior_log = BACE_prior_logweights(M.k,M.prior_name,par,M.a)
+        matrix lw = M.model_prior_log[first:end]+logchoose[first:end]
+        scalar top = max(lw)
+        M.model_prior_log -= top+log(sum(exp(lw-top)))
     elif M.prior_name == "custom"
         psi_tmp = transp(ones(M.k))
         cnameset(psi_tmp, X_list)
         if nelem(M.psi) == 1 && isnan(M.psi)
             psi_tmp *= 0.5
         elif nelem(M.psi) == 1 && !isnan(M.psi)
-            psi_tmp *= -M.psi
+            psi_tmp *= abs(M.psi)
         else
             psi_tmp *= NA
             psi_names = rows(M.psi) == 1 ? cnameget(M.psi) : rnameget(M.psi)
@@ -245,16 +284,12 @@ function void BACE_setup (bundle *M, int Norig)
         M.psi = psi_tmp
         matrix M.IncProbs = {}
     else
+        # No model-size preference: equal log weights for all masks.
         M.avg_model_size = NA
-        M.model_prior_log += 1
     endif
-    if M.with_const != 1 && !(M.limited_y && M.ordered) && M.model_prior
-        M.model_prior_log[2:] /= (1 - M.model_prior_log[1])
-        if min(M.model_prior_log) < 0
-            funcerr "The convergence criterion was not met"
-        endif
+    if sum(ok(M.model_prior_log-M.model_prior_log)) != nelem(M.model_prior_log)
+        funcerr "BACE: non-finite prior log weights"
     endif
-    M.model_prior_log = log(M.model_prior_log)
 
     # Jointness stuff
     if M.do_joint

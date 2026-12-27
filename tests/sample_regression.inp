@@ -1,0 +1,71 @@
+# Compare dynamic model scores and forecasts with independent common-sample
+# gretl fits (including intercept-only). Also check restricted forecast spans.
+set verbose off
+include ../library_BACE.inp
+nulldata 140
+setobs 1 1990 --time-series
+set seed 982143
+series x1 = normal()
+series x2 = normal()
+series y = normal()
+list X = x1 x2
+list Z = y(-1) y(-2) X
+matrix ids = Z
+loop h=0..1
+    scalar horizon = 10*h
+    scalar p = sqrt(138-horizon)/(1+sqrt(138-horizon))
+    bundle M = BACE(y,X,_(model_prior="custom",psi=p,bic_type="bic",y_lag=2, \
+        Nrep=50000,Nrank=16,Npredict=horizon,show_progress=0,do_plot=0,verbosity=0))
+    assert(M.Nrank==16 && abs(sum(M.Numerical_Likelihood)-1)<1e-12)
+    scalar last = 140-horizon
+    assert(rows(M.Yhat)==last-2 && M.first_obs==3 && M.last_obs==last)
+    matrix ymean = zeros(last-2)
+    matrix pred = zeros(xmax(1,horizon))
+    loop j=1..M.Nrank
+        matrix mask = M.mod_rank[j]
+        list F = selifc(ids,mask)
+        smpl 3 last
+        ols y const F --quiet
+        assert($model.T==last-2 && abs($bic-M.mod_rank_bic[j])<1e-8)
+        matrix yfit = {$model.yhat}
+        ymean += M.Numerical_Likelihood[j]*yfit
+        if horizon
+            fcast (last+1) 140 --quiet
+            pred += M.Numerical_Likelihood[j]*$fcast
+        endif
+        smpl full
+    endloop
+    assert(max(abs(M.Yhat-ymean))<1e-10)
+    if horizon
+        assert(max(abs(M.prediction[,2]-pred))<1e-10)
+    endif
+    printf "PASS all 16 dynamic scores and fitted values on common sample, horizon=%d\n",horizon
+endloop
+
+# Restrict the input sample; the forecast horizon must end at the last
+# observation in that sample, not the last observation in the dataset.
+smpl 10 100
+bundle R = BACE(y,X,_(model_prior="none",Npredict=10,Nrep=10000,Nrank=4, \
+    verbosity=0,show_progress=0,do_plot=0))
+assert(R.first_obs==10 && R.last_obs==90 && R.forecast_last_obs==100)
+assert(rows(R.prediction)==10 && rows(R.Yhat)==81)
+assert(max(abs(R.prediction[,1]-{y}[end-9:end]))<1e-10)
+smpl full
+printf "PASS forecast range respects user sample\n"
+
+# Interval regression accepts either one-sided censoring limit, excludes
+# both missing bounds and enforces a common sample for missing predictors.
+series lo = y-.25
+series hi = y+.25
+lo[10] = NA
+hi[11] = NA
+lo[12] = NA
+hi[12] = NA
+x1[13] = NA
+# Cross-sectional complete-case sample retains both one-sided observations.
+setobs 1 1 --cross-section
+list YI = lo hi
+R = BACE(YI,X,_(model_type="intreg",Nrep=5000,Nrank=4,verbosity=0,show_progress=0,do_plot=0))
+assert(R.mc3_completed && rows(R.Yhat)==138)
+printf "PASS interval censoring and common missing-value sample\n"
+printf "All sample regression checks passed.\n"

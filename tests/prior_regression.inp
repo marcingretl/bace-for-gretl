@@ -1,0 +1,51 @@
+# Large-K prior arithmetic and calibration; complete BACE smoke test.
+set verbose off
+include ../library_BACE.inp
+loop foreach Kstr 2 451 1200
+    scalar k = $Kstr
+    matrix lc = BACE_logchoose(k)
+    assert(max(abs(lc-mreverse(lc)))<1e-8)
+    matrix sizes = seq(0,k)'
+    matrix pm = BACE_prior_size_pmf(zeros(k+1),lc,1)
+    assert(abs(sum(pm)-1)<1e-12 && abs(sum(pm.*sizes)-k/2)<1e-8)
+    # Beta(1,1) gives a uniform distribution over model sizes.
+    pm = BACE_prior_size_pmf(BACE_prior_logweights(k,"Beta-Binomial",0,1),lc,1)
+    assert(max(abs(pm-1/(k+1)))<1e-10)
+    # Compare independently known binomial moments.
+    scalar p = 0.02
+    pm = BACE_prior_size_pmf(BACE_prior_logweights(k,"Binomial",log(p/(1-p))),lc,1)
+    assert(abs(sum(pm.*sizes)-k*p)<1e-9)
+    assert(abs(sum(pm.*(sizes-k*p).^2)-k*p*(1-p))<1e-8)
+    loop foreach dist Binomial Beta-Binomial
+        scalar want = 1+0.25*(k-1)
+        scalar par = BACE_calibrate_prior(k,want,"$dist",1.7,lc)
+        matrix pm = BACE_prior_size_pmf(BACE_prior_logweights(k,"$dist",par,1.7),lc,2)
+        assert(abs(sum(pm.*sizes[2:end])-want)<1e-8)
+    endloop
+    printf "PASS normalized prior weights and truncated calibration, K=%d\n",k
+endloop
+
+# Directly exercise setup, random initialization, and summary with the
+# Wikinomia-size candidate pool. No fitted model needs to contain 451 Xs.
+nulldata 1088
+set seed 982143
+series y = normal()
+list X = null
+loop j=1..451
+    series x$j = normal()
+    X += x$j
+endloop
+loop foreach prior binomial beta-binomial
+    bundle M = BACE(y,X,_(model_prior="$prior",avg_model_size=8,bic_type="ebic", \
+        Nrep=160,burn=10,Nrank=3,alpha=1,verbosity=0,show_progress=0,do_plot=0))
+    assert(M.mc3_completed && M.k==451)
+    assert(abs(sum(M.mod_sizes[,3])-1)<1e-10 && abs(sum(M.mod_sizes[,4])-1)<1e-10)
+    assert(abs(M.avg_model_size-8)<1e-8 && min(M.mod_sizes[,4])>=0)
+    printf "PASS end-to-end K=451: %s, prior mean %.8f, effective mean %.8f\n", "$prior",M.avg_model_size,M.avg_model_size_bic
+endloop
+bundle bad
+assert(strlen(BACE_bcheck(_(psi=-0.5),&bad,2))>0)
+assert(strlen(BACE_bcheck(_(psi=1),&bad,2))>0)
+assert(strlen(BACE_bcheck(_(psi={0.5;NA}),&bad,2))>0)
+printf "PASS invalid prior probability inputs\n"
+printf "All prior regression checks passed.\n"

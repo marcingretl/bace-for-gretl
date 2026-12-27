@@ -44,7 +44,7 @@ function string BACE_main (bundle *M)
     bundle M.mc3_fit_failures = _()
     scalar fast = M.mode == "fast"
     # Sample setting for prediction
-    if M.Npredict
+    if M.Npredict && !M.y_lag
         smpl M.first_obs M.last_obs
     endif
     set loop_maxiter M.loop_maxiter

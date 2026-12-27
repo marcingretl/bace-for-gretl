@@ -132,9 +132,16 @@ function string BACE_bcheck (bundle UserOpts,
         err += sprintf("Psi must be either scalar or matrix, is: %s", typestr(typeof(UserOpts["psi"])))
         return err
     elif inbundle(UserOpts, "psi") && typeof(UserOpts["psi"]) == 1
+        if !ok(UserOpts.psi) || UserOpts.psi <= 0 || UserOpts.psi >= 1
+            return "Prior Inclusion Probability (psi) must be strictly between 0 and 1"
+        endif
         UserOpts["psi"] = -1 * UserOpts["psi"]
         model_prior_tmp = 3
     elif inbundle(UserOpts, "psi") && typeof(UserOpts["psi"]) == 3
+        matrix ps = UserOpts.psi
+        if !nelem(ps) || (rows(ps)>1 && cols(ps)>1) || sum(ok(vec(ps))) != nelem(ps) || min(vec(ps)) <= 0 || max(vec(ps)) >= 1
+            return "Prior Inclusion Probabilities (psi) must be a nonempty vector with all values strictly between 0 and 1"
+        endif
         model_prior_tmp = 3
     endif
 

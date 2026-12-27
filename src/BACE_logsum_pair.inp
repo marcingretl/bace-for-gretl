@@ -14,7 +14,7 @@
 
    You should have received a copy of the GNU General Public License
    along with this program. If not, see <http://www.gnu.org/licenses/>.
-   */
+*/
 
 function scalar BACE_logsum_pair (const scalar a, const scalar b,
                                   const scalar power[1])
@@ -26,10 +26,13 @@ function scalar BACE_logsum_pair (const scalar a, const scalar b,
     elif missing(b)
         return a
     endif
+
     scalar m = xmax(a,b)
     scalar d = m-xmin(a,b)
+
     if missing(d) || d > 746/power
         return m
     endif
+
     return m + BACE_log1p(exp(-power*d))/power
 end function

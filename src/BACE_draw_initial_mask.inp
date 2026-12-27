@@ -1,0 +1,90 @@
+/*
+   BACE -- package implementing Bayesian Averaging of Classical Estimates for gretl
+   Copyright (C) 2018 Marcin Błażejowski and Jacek Kwiatkowski
+
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU General Public License as published by
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+   GNU General Public License for more details.
+
+   You should have received a copy of the GNU General Public License
+   along with this program. If not, see <http://www.gnu.org/licenses/>.
+*/
+function matrix BACE_draw_initial_mask (const bundle M)
+    /*
+       Draw a model from the configured prior. The mask is indexed by
+       M.var_numbers2, so ordering and uniqueness hold by construction.
+       When the empty model is inadmissible, draw from the conditional prior.
+    */
+    scalar allow_empty = M.with_const == 1 || M.ordered
+    matrix mask = zeros(1, M.k)
+
+    if M.prior_name == "custom" || M.prior_name == "none"
+        matrix psi = M.prior_name == "custom" ? M.psi : 0.5*ones(1,M.k)
+        if sum(ok(psi)) != M.k || min(psi) <= 0 || max(psi) >= 1
+            funcerr "BACE: invalid prior inclusion probabilities"
+        endif
+        # For a nonempty model, sample the first inclusion conditional on
+        # at least one inclusion in the remaining positions. This avoids
+        # rejection sampling even when all prior probabilities are tiny.
+        matrix tail = zeros(1, M.k+1)
+        if !allow_empty
+            loop i=1..M.k
+                scalar j = M.k-i+1
+                tail[j] = psi[j] + (1-psi[j])*tail[j+1]
+            endloop
+        endif
+        scalar any_selected = allow_empty
+        loop j=1..M.k
+            scalar p = any_selected ? psi[j] : psi[j]/tail[j]
+            mask[j] = randgen1(u,0,1) < p
+            any_selected = any_selected || mask[j]
+        endloop
+    else
+        # For exchangeable priors, the probability of a model size s
+        # is bincoeff(k,s) times the probability of a particular model.
+        # Accumulate log binomial coefficients without overflowing.
+        matrix logmass = M.model_prior_log
+        scalar logchoose = 0
+        loop s=1..M.k
+            logchoose += log(M.k-s+1) - log(s)
+            logmass[s+1] += logchoose
+        endloop
+        scalar first = allow_empty ? 1 : 2
+        matrix logw = logmass[first:end]
+        if sum(ok(logw-logw)) != nelem(logw)
+            funcerr "BACE: non-finite prior model-size weights"
+        endif
+        matrix w = exp(logw-max(logw))
+        scalar u = randgen1(u,0,1)*sum(w)
+        scalar size = M.k
+        loop j=1..nelem(w)
+            u -= w[j]
+            if u < 0
+                size = j+first-2
+                break
+            endif
+        endloop
+
+        # Uniform sampling without replacement conditional on size.
+        # Scan the pool once, including each index with probability
+        # remaining / number of positions still available.
+        scalar remaining = size
+        loop j=1..M.k
+            if remaining == 0
+                break
+            endif
+            if randgen1(u,0,1) < remaining/(M.k-j+1)
+                mask[j] = 1
+                remaining--
+            endif
+        endloop
+    endif
+
+    return mask
+end function

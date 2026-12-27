@@ -50,14 +50,8 @@ function void BACE_Print (bundle *MODEL)
         smpl M.first_obs M.last_obs
     endif
 
-    # We set up real prior avg_model_size
-    if M.prior_name == "none"
-        avg_model_size = NA
-    elif M.prior_name == "custom"
-        avg_model_size = M.avg_model_size
-    else
-        avg_model_size = sum(M.mod_sizes[,1] .* M.mod_sizes[,3])
-    endif
+    # Prior size moments, including the uniform-mask case.
+    avg_model_size = M.avg_model_size
 
     # Setting up string with model type
     if M.limited_y
@@ -137,6 +131,9 @@ function void BACE_Print (bundle *MODEL)
     else
         printf "Number of models visited: %d\n", M.post_n_models
         printf "Number of models accepted: %d\n", M.post_n_models_accepted
+    endif
+    if inbundle(M,"estimation_nobs")
+        printf "Common estimation observations: %d\n", M.estimation_nobs
     endif
     if exists(M.Norig) == 1
         printf "Original number of observations (with missing): %d\n", M.Norig

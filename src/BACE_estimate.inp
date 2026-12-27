@@ -15,17 +15,6 @@
    You should have received a copy of the GNU General Public License
    along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
-function scalar BACE_fit_failure (bundle *M, const string kind,
-                                  const string msg, const scalar code[0])
-    # No failed fit can furnish coefficients, standard errors, or a model weight.
-    M.fit_error_kind = kind
-    M.fit_error = msg
-    M.fit_error_code = code
-    M.bhat_tmp = {}
-    M.bsd_tmp = {}
-    M.lprob_new = NA
-    return 0
-end function
 
 function scalar BACE_estimate (bundle *M, const bool get_predictions[1],
                                const bool replay[0], const bool initial[0])
@@ -67,6 +56,12 @@ function scalar BACE_estimate (bundle *M, const bool get_predictions[1],
         X = Y_lags X
     endif
 
+    # Keep historical observations available while creating the lagged
+    # series, then fit every dynamic specification on the common sample.
+    if M.y_lag
+        smpl M.first_obs M.last_obs
+    endif
+
     # Do we need const?
     if M.with_const == 1
         X = const X
@@ -92,7 +87,7 @@ function scalar BACE_estimate (bundle *M, const bool get_predictions[1],
         matrix hits = selifc(seq(1,M.k), M.mod_struct_new .* (separated' .> 0))
         if nelem(hits)
             string msg = sprintf("certified coordinate separation: %s", \
-                M.all_names_sp_m[hits[1]+(M.with_const == 1)])
+              M.all_names_sp_m[hits[1]+(M.with_const == 1)])
             return BACE_fit_failure(&M, "separation", msg)
         endif
     endif
@@ -114,6 +109,10 @@ function scalar BACE_estimate (bundle *M, const bool get_predictions[1],
         if err
             string msg = sprintf("%s estimation: %s", ESTIMATOR, errmsg(err))
             return BACE_fit_failure(&M, "estimator", msg, err)
+        endif
+
+        if $model.T != M.N
+            return BACE_fit_failure(&M, "sample", sprintf("model uses %d observations, common estimation sample has %d", $model.T, M.N))
         endif
 
         # Never label a fitted submodel with the mask of a different model.
@@ -241,9 +240,9 @@ function scalar BACE_estimate (bundle *M, const bool get_predictions[1],
                 M.Yhat_predict = ones(M.Npredict,1)*probs[1,]
             else
                 if M.limited_y && (M.ordered || M.multinomial)
-                    fcast --out-of-sample --all-probs --quiet
+                    fcast (M.last_obs+1) M.forecast_last_obs --all-probs --quiet
                 else
-                    fcast --out-of-sample --quiet
+                    fcast (M.last_obs+1) M.forecast_last_obs --quiet
                 endif
                 M.Yhat_predict = $fcast
             endif

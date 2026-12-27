@@ -52,6 +52,17 @@ For versions 1.0–3.21, see [ChangeLog.txt](ChangeLog.txt).
   prevent numerical range failures from aborting posterior summarization.
 - Align AME rows with candidate regressors when the constant is optional.
 
+- Evaluate exchangeable model priors and conditional size calibration
+  in log space, including large candidate sets and sparse priors.
+- Correct the reported EBIC effective prior and prior probability plot
+  for all model priors; retain the historical EBIC scoring convention.
+  Report the implied prior size moments for the uniform-mask prior.
+- Use a common estimation sample for all dynamic candidate masks,
+  retaining lag history and respecting the requested forecast endpoint.
+  Reject interior time-series gaps and preserve one-sided interval bounds.
+- Validate scalar and vector prior inclusion probabilities, including
+  unnamed or malformed vectors and infeasible nonempty prior means.
+
 ### Changed
 
 - Report exact rank deficiencies explicitly rather than silently dropping
@@ -105,3 +116,11 @@ For versions 1.0–3.21, see [ChangeLog.txt](ChangeLog.txt).
   exclusion masses, and range status codes; reconstruct ordered-logit
   posterior and OLS forecast moments independently from all ranked models
   in small model spaces. Verify XML serialization of OR diagnostics.
+
+- Compare exhaustive small model spaces with independent gretl fits for
+  five criteria, four priors and all supported estimator families.
+- Stress-test prior calibration up to 1,200 candidates and full MC3 runs
+  with 451 candidates; check dynamic sample alignment, held-out forecasts,
+  and bundled examples.
+- Provide a strict source-regression runner, package smoke check and
+  reproducible memory/time benchmark; document the validation scope.

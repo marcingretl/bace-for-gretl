@@ -144,6 +144,22 @@ Additional resources:
 - [BACE package documentation (PDF)](https://gretl.sourceforge.net/current_fnfiles/unzipped/BACE.pdf)
 - [SourceForge issue tracker](https://sourceforge.net/p/bace-for-gretl/tickets/)
 
+## Development validation
+
+Run the source-tree regression suite before packaging:
+
+```sh
+make test GRETLCLI="$(command -v gretlcli)"
+make GRETLCLI="$(command -v gretlcli)"
+cd tests
+OMP_NUM_THREADS=1 gretlcli -b package_smoke.inp
+```
+
+See [tests/VALIDATION.md](tests/VALIDATION.md) for exact-enumeration
+coverage, numerical and sample checks, benchmark methodology, and the
+remaining release checks. The benchmark can be repeated independently
+of the regression suite using `tests/benchmark.py`.
+
 ## Reference
 
 If you use BACE in academic work, please cite:

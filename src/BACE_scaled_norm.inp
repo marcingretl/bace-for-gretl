@@ -23,5 +23,6 @@ function matrix BACE_scaled_norm (const matrix X)
     matrix safe = (scale .= 0) ? 1 : scale
     matrix out = scale .* sqrt(sumr((X ./ safe).^2))
     matrix valid = (sumr(ok(X-X)) .= cols(X)) .* ok(out-out)
+    
     return valid ? out : NA
 end function

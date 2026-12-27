@@ -35,13 +35,10 @@ function void BACE_Plot (const bundle *MODEL)
         basename = sprintf("%s.plt", strftime($now[1], "%Y%m%d%H%M%S"))
     endif
 
-    # We set up avg_model_size
-    if MODEL.prior_name == "none" && MODEL.prior_based_bic
-        avg_model_size = MODEL.avg_model_size_bic
-    elif MODEL.prior_name != "none" && !MODEL.prior_based_bic
-        avg_model_size = MODEL.avg_model_size
-    elif MODEL.prior_name != "none" && MODEL.prior_based_bic
-        avg_model_size = xmax(MODEL.avg_model_size, MODEL.avg_model_size_bic)
+    # Prior moments also exist for the uniform-mask case (none).
+    avg_model_size = ok(MODEL.avg_model_size) ? MODEL.avg_model_size : 0
+    if MODEL.prior_based_bic
+        avg_model_size = xmax(avg_model_size, MODEL.avg_model_size_bic)
     endif
 
     # We decide where the legend should be placed
@@ -151,15 +148,21 @@ function void BACE_Plot (const bundle *MODEL)
     else
         # Model prior distribution values
         idx = 1 + (MODEL.with_const != 1 && !(MODEL.limited_y && MODEL.ordered))
-        title = defarray(MODEL.prior_name, "Size")
-        plotmat = exp(MODEL.model_prior_log)[idx:end] ~ MODEL.mod_sizes[,1]
+        matrix logchoose = BACE_logchoose(MODEL.k)
+        matrix lp = MODEL.prior_name == "none" ? zeros(MODEL.k+1) : MODEL.model_prior_log
+        matrix sizes = MODEL.mod_sizes[,1]
+        # Plot the probability of one particular model of a given size,
+        # not size mass or an unnormalized score. The EBIC multiplier is
+        # exp(-penalty), never exp(+penalty) or an additive correction.
+        matrix prior_mass = BACE_prior_size_pmf(lp,logchoose,idx)
+        matrix prior_model = prior_mass .* exp(-logchoose[idx:end])
+        plotmat = prior_model ~ sizes
+        title = defarray("Prior", "Size")
         if MODEL.prior_based_bic
-            plotmat = exp(MODEL.model_prior_bic_log)[idx:end] ~ plotmat
-            plotmat = sumr(plotmat[,1:2]) ~ plotmat
-            set force_decpoint on
-            yrange = sprintf("set yrange [0:%f]", 1.1*max(plotmat[,1:end-1]))
-            set force_decpoint off
-            title = defarray("Effective", MODEL.bic_type_name) + title
+            matrix eff_mass = BACE_prior_size_pmf(lp-MODEL.model_prior_bic_log,logchoose,idx)
+            matrix eff_model = eff_mass .* exp(-logchoose[idx:end])
+            plotmat = prior_model ~ eff_model ~ sizes
+            title = defarray("Prior", "Effective", "Size")
         endif
         cnameset(plotmat, title)
         xtics = rows(plotmat) < 20 ? "set xtics 1" : ""

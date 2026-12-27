@@ -1,0 +1,27 @@
+# Run from trunk/tests after rebuilding BACE.gfn with the required gretl.
+# Exercise the public package API and full bundle serialization.
+set verbose off
+include ../BACE.gfn
+nulldata 120
+set seed 982143
+series x1 = normal()
+series x2 = normal()
+series z = normal()
+series y = (z > -1)+(z > 0)+(z > 1)
+list X = x1 x2
+bundle R = BACE(y,X,_(model_type="logit",model_prior="custom",psi=0.5,bic_type="ebic",Nrep=5000,do_joint="myq",do_plot=0,verbosity=0,show_progress=0))
+assert(R.mc3_completed)
+assert(R.estimation_nobs == 120)
+BACE_Print(&R)
+string fname = sprintf("%s/BACE_stage5_%d.xml",$dotdir,randint(100000,999999))
+assert(bwrite(R,fname)==0)
+bundle B = bread(fname)
+assert(max(abs(B.Post_Results-R.Post_Results))<1e-10)
+assert(max(abs(B.mod_sizes-R.mod_sizes))<1e-10)
+assert(max(abs(B.oddsratio_status-R.oddsratio_status))==0)
+assert(remove(fname)==0)
+printf "PASS full ordered-logit package XML round trip\n"
+bundle G = BACE_GUI(6,z,X,1,1,4,0,1,0,0,1)
+assert(G.mc3_completed && G.mode=="lean")
+printf "PASS GUI entry point via CLI\n"
+printf "All packaged API smoke checks passed.\n"

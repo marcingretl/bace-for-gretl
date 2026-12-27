@@ -13,13 +13,16 @@ vpath %.spec $(PKGSRC)
 
 all: $(PKG).gfn pdfdoc $(PKG).zip
 
-$(PKG).gfn: 
+$(PKG).gfn: pkg.inp library_BACE.inp $(PKG).spec $(wildcard src/*.inp)
 	$(GRETLCLI) -t pkg.inp
 
 $(PKG).zip: $(PKG).gfn pdfdoc
 	echo makepkg $(PKG).zip | $(GRETLCLI) -t -
 
-.PHONY : pdfdoc clean distclean
+.PHONY : pdfdoc test clean distclean
+
+test:
+	python3 tests/run_regressions.py --gretl "$(GRETLCLI)"
 
 pdfdoc:
 	@$(MAKE) -C doc

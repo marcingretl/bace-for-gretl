@@ -14,15 +14,15 @@
 
    You should have received a copy of the GNU General Public License
    along with this program. If not, see <http://www.gnu.org/licenses/>.
-   */
+*/
 
 function matrix BACE_blend_mean (const matrix A, const matrix B,
-                                  const matrix p, const matrix q)
+                                 const matrix p, const matrix q)
     # Convex combination with separately computed weights. Use the closer
     # endpoint for same-sign means, avoiding loss of a small correction.
     # Opposite signs use weighted terms so B-A need not be representable.
-    matrix P = p .* ones(rows(A),cols(A))
-    matrix Q = q .* ones(rows(A),cols(A))
+    matrix P = p .* ones(rows(A), cols(A))
+    matrix Q = q .* ones(rows(A), cols(A))
     matrix d = B-A
     matrix same_sign = (A .>= 0).*(B .>= 0) + (A .< 0).*(B .< 0)
     matrix near = (P .>= Q) ? A + Q.*d : B - P.*d
@@ -30,5 +30,6 @@ function matrix BACE_blend_mean (const matrix A, const matrix B,
     # Zero-weight components have no effect, even when their value is NA.
     out = (P .= 0) ? B : out
     out = (Q .= 0) ? A : out
+    
     return ok(out-out) ? out : NA
 end function

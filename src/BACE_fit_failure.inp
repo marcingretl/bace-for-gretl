@@ -1,0 +1,29 @@
+/*
+   BACE -- package implementing Bayesian Averaging of Classical Estimates for gretl
+   Copyright (C) 2018 Marcin Błażejowski and Jacek Kwiatkowski
+
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU General Public License as published by
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+   GNU General Public License for more details.
+
+   You should have received a copy of the GNU General Public License
+   along with this program. If not, see <http://www.gnu.org/licenses/>.
+*/
+function scalar BACE_fit_failure (bundle *M, const string kind,
+                                  const string msg, const scalar code[0])
+    # No failed fit can furnish coefficients, standard errors, or a model weight.
+    M.fit_error_kind = kind
+    M.fit_error = msg
+    M.fit_error_code = code
+    M.bhat_tmp = {}
+    M.bsd_tmp = {}
+    M.lprob_new = NA
+
+    return 0
+end function

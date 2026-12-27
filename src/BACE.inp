@@ -72,24 +72,33 @@ function bundle BACE (list Y "Dependent variable(s)",
     endif
 
     # Handling missing values
-    if MODEL["model_type"] != "intreg"
-        Norig = $nobs
-        if $datatype == 2
-            smpl Y X_list --no-all-missing
-        else
-            smpl Y X_list --no-missing
-        endif
-        if Norig != $nobs
-            printf "\nThere are missing values in dataset!\n"
-        else
-            Norig = NA
-        endif
+    Norig = $nobs
+    scalar was_ts = $datatype == 2
+    if MODEL.model_type == "intreg" && nY == 2
+        # A missing lower OR upper bound denotes censoring, not a row
+        # to drop. Only both missing bounds (or a missing X) are invalid.
+        series any_bound = ok(Y1) || ok(Y2)
+        smpl any_bound --restrict
+        smpl X_list --no-missing
+    elif !MODEL.y_lag
+        smpl Y X_list --no-missing
+    endif
+    # For dynamic models defer complete-case restriction until setup has
+    # constructed all lags. Otherwise leading missing Xs can consume the
+    # available lag history twice (e.g. UKM1 with precomputed X lags).
+    if was_ts && $datatype != 2
+        funcerr "BACE: interior missing observations break the contiguous time-series sample"
+    endif
+    if Norig != $nobs
+        printf "\nThere are missing values in dataset!\n"
+    else
+        Norig = NA
     endif
 
     # Basic parsing and checking
     err = BACE_parse(&MODEL, Y1, varnames(Y), X_list, nY, Y2, \
-                     inbundle(Options, "avg_model_size") != 0, \
-                     inbundle(Options, "Nrank") != 0)
+      inbundle(Options, "avg_model_size") != 0, \
+      inbundle(Options, "Nrank") != 0)
     if strlen(err) != 0
         if $sysinfo["gui_mode"]
             MODEL["err"] = err
@@ -100,9 +109,8 @@ function bundle BACE (list Y "Dependent variable(s)",
         endif
     else
         BACE_setup(&MODEL, Norig)
-        # Setting up sample for forecasting
-        if MODEL["Npredict"]
-            smpl 1 MODEL["last_obs"]
+        if MODEL.Npredict && !MODEL.y_lag
+            smpl MODEL.first_obs MODEL.last_obs
         endif
         err = BACE_main(&MODEL)
         if strlen(err)
@@ -115,6 +123,9 @@ function bundle BACE (list Y "Dependent variable(s)",
             else
                 funcerr "@err !!!"
             endif
+        endif
+        if MODEL.y_lag
+            smpl MODEL.first_obs MODEL.last_obs
         endif
         BACE_summary(&MODEL)
 

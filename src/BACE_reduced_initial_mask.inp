@@ -1,0 +1,64 @@
+/*
+   BACE -- package implementing Bayesian Averaging of Classical Estimates for gretl
+   Copyright (C) 2018 Marcin Błażejowski and Jacek Kwiatkowski
+
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU General Public License as published by
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+   GNU General Public License for more details.
+
+   You should have received a copy of the GNU General Public License
+   along with this program. If not, see <http://www.gnu.org/licenses/>.
+*/
+
+function string BACE_reduced_initial_mask (bundle *M)
+    /*
+       Preserve the significance-based initialization (0 < alpha < 1).
+       Only the mask is retained; BACE_estimate fits the actual starting
+       specification and records its results in exactly the usual way.
+    */
+    string ESTIMATOR = M.estimator
+    string OPTS = "--quiet"
+    if (M.Y_censoring && ESTIMATOR == "tobit") || M.model_type == "mlogit"
+        OPTS = M.estimator_opts ~ " --quiet"
+    endif
+
+    series YyY = M.Y
+    if M.y_lag
+        lags M.y_lag ; YyY
+    endif
+    list X = M.X_list
+    if M.with_const == 1
+        X = const X
+    endif
+    if M.y_lag
+        smpl M.first_obs M.last_obs
+    endif
+    catch @ESTIMATOR YyY X @OPTS
+    scalar err = $error
+    if err
+        return sprintf("full-model estimation: %s", errmsg(err))
+    endif
+    if nelem($xlist) > 1
+        catch omit --auto=M.alpha --silent
+        err = $error
+        if err
+            return sprintf("significance-based reduction: %s", errmsg(err))
+        endif
+    endif
+
+    matrix selected = $xlist
+    matrix M.mod_struct_new = zeros(1,M.k)
+    if nelem(selected)
+        loop j=1..M.k
+            M.mod_struct_new[j] = sum(selected .= M.var_numbers2[1,j]) > 0
+        endloop
+    endif
+    
+    return ""
+end function

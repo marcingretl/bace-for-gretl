@@ -36,7 +36,6 @@ function void BACE_collect_results (bundle *M, bundle *known_models,
         Replay = M
     endif
     scalar weight = 0
-    scalar yhat_shift = 0
     scalar yvals = M.model_type == "mlogit" ? nelem(M.yvals)-1 : 1
     scalar with_const = M.with_const == 1
     scalar ncoef = M.k + with_const
@@ -99,7 +98,7 @@ function void BACE_collect_results (bundle *M, bundle *known_models,
         Yhat = zeros($nobs, nelem(M.yvalues))
         matrix cut_state = zeros(M.cuts,3)
     else
-        Yhat = zeros($nobs)
+        Yhat = zeros(M.N)
     endif
 
     # Only successfully fitted specifications belong to the normal cache.
@@ -415,16 +414,12 @@ function void BACE_collect_results (bundle *M, bundle *known_models,
         endif
         var_prob += weight * mod_struct
 
-        # Normalized fitted means avoid weighted raw sums. For lagged
-        # models preserve the existing alignment (leading zero padding).
+        # Normalized fitted means are aligned on the common sample.
         scalar next_weight = total_weight+weight
         scalar pa = total_weight/next_weight
         scalar pb = weight/next_weight
-        if M.y_lag
-            yhat_shift = rows(Yhat) - rows(model_yhat)
-            if yhat_shift
-                model_yhat = zeros(yhat_shift,cols(model_yhat)) | model_yhat
-            endif
+        if rows(model_yhat) != rows(Yhat)
+            funcerr "BACE: fitted values not aligned with common estimation sample"
         endif
         Yhat = BACE_blend_mean(Yhat, model_yhat, {pa}, {pb})
 
@@ -521,11 +516,7 @@ function void BACE_collect_results (bundle *M, bundle *known_models,
     endif
 
     # Fitted values
-    if M.y_lag
-        M.Yhat = Yhat[M.y_lag+1:end]
-    else
-        M.Yhat = Yhat
-    endif
+    M.Yhat = Yhat
 
     if M.show_progress
         printf "\n"

@@ -1,0 +1,135 @@
+# Independent model-space enumeration across all criteria and all priors.
+# Run from trunk/tests. No package installation or plotting required.
+set verbose off
+include ../library_BACE.inp
+
+function void compare_exact (const list YY, const list X, const string mt,
+                             const string criterion, const string prior)
+    # K=2: all four models have positive, estimable weights. The prior
+    # reference below uses explicit small-space formulas, not BACE helpers.
+    matrix psi = mt == "mlogit" ? {0.98;0.98} : {0.35;0.65}
+    rnameset(psi,X)
+    bundle opts = _(model_type=mt,bic_type=criterion,model_prior=prior, \
+        avg_model_size=1,a=1.3,alpha=1,Nrep=100000,burn=10,Nrank=4, \
+        verbosity=0,show_progress=0,do_plot=0,do_joint="myq",gamma=0.6)
+    if prior == "custom"
+        opts.psi = psi
+    endif
+    matrix score = zeros(4)
+    matrix lp = zeros(4)
+    matrix masks = zeros(4,2)
+    matrix counts = zeros(4,2)
+    scalar n = $nobs
+    series y = YY[1]
+    series upper_y
+    if mt == "intreg"
+        upper_y = YY[2]
+    endif
+    string est = mt == "linear" ? "ols" : mt
+    loop i=0..3
+        matrix mask = {i%2,floor(i/2)}
+        masks[i+1,] = mask
+        scalar s = sum(mask)
+        matrix xids = X
+        list F = selifc(xids,mask)
+        if mt == "intreg"
+            intreg y upper_y const F --quiet
+        elif mt == "mlogit"
+            logit y const F --multinomial --quiet
+        else
+            @est y const F --quiet
+        endif
+        scalar d = $ncoeff
+        matrix V = $vcv
+        if mt == "linear"
+            V *= $df/n
+        endif
+        scalar ll = $lnl
+        if criterion == "bic"
+            score[i+1] = -0.5*$bic
+        elif criterion == "hbic"
+            score[i+1] = ll-0.5*d*log(n/(2*$pi))
+        elif criterion == "ibic"
+            score[i+1] = ll+0.5*d*log(2*$pi)+0.5*ldet(V)
+        elif criterion == "ibic_legacy"
+            score[i+1] = ll-0.5*d*log(n/(2*$pi))+0.5*ldet(V)
+        else
+            # Historical BACE convention (not the factor-2 Chen--Chen
+            # parameterization); gamma=0.6 -> log weight penalty 0.3 log C.
+            score[i+1] = -0.5*$bic-0.3*log(bincoeff(2,s))
+        endif
+        if prior == "binomial"
+            lp[i+1] = log(0.25)
+        elif prior == "beta-binomial"
+            scalar a = 1.3
+            lp[i+1] = log(gammafun(a+s)*gammafun(a+2-s)/gammafun(2*a+2) / (gammafun(a)^2/gammafun(2*a)))
+        elif prior == "custom"
+            lp[i+1] = sum(mask'.*log(psi)+(1-mask').*log(1-psi))
+        endif
+    endloop
+    matrix target = exp(score+lp-max(score+lp))
+    target /= sum(target)
+    matrix prior_mass = exp(lp-max(lp))
+    prior_mass /= sum(prior_mass)
+    matrix size_prior = {prior_mass[1];prior_mass[2]+prior_mass[3];prior_mass[4]}
+    set seed 32145413
+    bundle M = BACE(YY,X,opts)
+    assert(M.Nrank==4 && M.post_n_models_accepted==4)
+    matrix actual = zeros(4)
+    matrix exact_rank = zeros(4)
+    matrix qjoint = zeros(2,2)
+    loop i=1..4
+        matrix mask = M.mod_rank[i]
+        scalar j = 1+mask[1]+2*mask[2]
+        actual[j] = M.Numerical_Likelihood[i]
+        exact_rank[j] = M.mod_rank_prob[i]
+        assert(abs(M.mod_rank_bic[i]+2*score[j]) < 1e-8*(1+abs(score[j])))
+        qjoint += actual[j]*(mask'*mask)
+    endloop
+    assert(max(abs(exact_rank-target))<1e-9)
+    assert(max(abs(M.mod_sizes[,3]-size_prior))<1e-10)
+    if criterion == "ebic"
+        matrix peff = size_prior.*{1;exp(-0.3*log(2));1}
+        peff /= sum(peff)
+        assert(min(M.mod_sizes[,4])>=0 && max(abs(M.mod_sizes[,4]-peff))<1e-10)
+    endif
+    scalar dev = max(abs(actual-target))
+    assert(dev<0.04)
+    scalar const_slot = !M.ordered
+    matrix pip = M.Post_Results[(1+const_slot):(2+const_slot),1]
+    assert(max(abs(pip-masks'*actual))<1e-10)
+    assert(abs(M.jointness_m[1,2]-qjoint[1,2])<1e-10)
+    printf "PASS %s / %s / %s: max sampled probability error %.5f\n",mt,criterion,prior,dev
+end function
+
+nulldata 120
+set seed 982143
+series x1 = normal()
+series x2 = normal()
+series z = 0.04*x1-0.05*x2+normal()
+series yb = z>0
+series yo = (z>-.5)+(z>.5)
+series yp = 1+(z>-.5)+(z>.5)
+series yt = z>0 ? z : 0
+series low_y = z-0.25
+series high_y = z+0.25
+list X = x1 x2
+list YI = low_y high_y
+strings criteria = defarray("bic","hbic","ibic","ebic","ibic_legacy")
+strings priors = defarray("none","binomial","beta-binomial","custom")
+loop c=1..nelem(criteria)
+    loop j=1..nelem(priors)
+        compare_exact(z,X,"linear",criteria[c],priors[j])
+    endloop
+endloop
+# Independent score checks for every estimator; the earlier memory tests
+# separately compare these families in both execution modes and forecasts.
+compare_exact(yb,X,"logit","bic","custom")
+compare_exact(yo,X,"logit","ibic","custom")
+compare_exact(yb,X,"probit","hbic","custom")
+compare_exact(yo,X,"probit","bic","custom")
+compare_exact(yo,X,"mlogit","bic","custom")
+compare_exact(yp,X,"poisson","bic","custom")
+compare_exact(yt,X,"tobit","bic","custom")
+compare_exact(YI,X,"intreg","bic","custom")
+printf "All enumeration regression checks passed.\n"

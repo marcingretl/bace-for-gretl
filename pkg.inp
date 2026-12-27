@@ -1,6 +1,6 @@
 set verbose off
 
-string dtd = "/usr/local/share/gretl/functions/gretlfunc.dtd"
+string dtd = $gretldir ~ "/functions/gretlfunc.dtd"
 
 include library_BACE.inp
 

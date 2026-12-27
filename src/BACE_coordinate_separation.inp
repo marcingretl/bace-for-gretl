@@ -14,7 +14,7 @@
 
    You should have received a copy of the GNU General Public License
    along with this program. If not, see <http://www.gnu.org/licenses/>.
-   */
+*/
 
 function matrix BACE_coordinate_separation (const matrix y, const matrix X)
     # Sufficient (not necessary) separation certificates for binary and
@@ -31,9 +31,11 @@ function matrix BACE_coordinate_separation (const matrix y, const matrix X)
     matrix high = selifr(X, y .= hi)
     scalar nmid = sum((y .> lo) .* (y .< hi))
     matrix mid
+
     if nmid
         mid = selifr(X, (y .> lo) .* (y .< hi))
     endif
+
     loop j=1..cols(X)
         # A constant column is never a certificate on its own.
         if min(X[,j]) == max(X[,j])
@@ -60,6 +62,6 @@ function matrix BACE_coordinate_separation (const matrix y, const matrix X)
         endloop
     endloop
     cnameset(out, defarray("raw_direction", "shifted_direction"))
-    
+
     return out
 end function

@@ -137,9 +137,17 @@ function string BACE_parse (bundle *M,
     endif
     if !avg_size_given
         M.avg_model_size = k / 2
+        if k == 2 && M.with_const != 1 && !M.ordered
+            # K/2=1 is an unattainable nonempty prior mean. Use the
+            # uniform-mask conditional mean for the default in this case.
+            M.avg_model_size = 4/3
+        endif
     endif
     if (M.model_prior == 1 || M.model_prior == 2) && (M.avg_model_size <= 0 || M.avg_model_size >= k)
         return "Average model size should be greater than 0 and lower than K"
+    endif
+    if (M.model_prior == 1 || M.model_prior == 2) && M.with_const != 1 && !M.ordered && M.avg_model_size <= 1
+        return "Average model size for a nonempty prior must be strictly greater than 1"
     endif
     if M.alpha == 0 && M.with_const == 0 && !M.ordered
         return "We cannot have empty initial model (alpha=0) when we don't have constant"

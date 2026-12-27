@@ -13,7 +13,6 @@ include src/BACE_main.inp
 include src/BACE_bcheck.inp
 include src/BACE_heatmap.inp
 include src/BACE_print_status.inp
-include src/BACE_exp_trunc_dist.inp
 include src/BACE_get_plot_outname.inp
 include src/BACE_contingency_heatmap.inp
 include src/BACE_coordinate_separation.inp
@@ -28,6 +27,13 @@ include src/BACE_or_component.inp
 include src/BACE_log_mixture_update.inp
 include src/BACE_or_results.inp
 include src/BACE_raw_second.inp
+include src/BACE_logchoose.inp
+include src/BACE_prior_logweights.inp
+include src/BACE_prior_size_pmf.inp
+include src/BACE_calibrate_prior.inp
+include src/BACE_fit_failure.inp
+include src/BACE_draw_initial_mask.inp
+include src/BACE_reduced_initial_mask.inp
 # public functions
 include src/BACE_Plot.inp
 include src/BACE_Print.inp

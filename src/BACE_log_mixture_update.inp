@@ -14,7 +14,7 @@
 
    You should have received a copy of the GNU General Public License
    along with this program. If not, see <http://www.gnu.org/licenses/>.
-   */
+*/
 
 function matrix BACE_log_mixture_update (const matrix A, const matrix B,
                                          const matrix count_a, const matrix count_b)
@@ -22,6 +22,7 @@ function matrix BACE_log_mixture_update (const matrix A, const matrix B,
     # and log(SD). A missing log(SD) with no failure flag means exact zero.
     # Apply total variance in the log domain, not a difference of moments.
     matrix out = A
+    
     loop j=1..rows(A)
         scalar wa = count_a[j]
         scalar wb = count_b[j]
@@ -77,5 +78,6 @@ function matrix BACE_log_mixture_update (const matrix A, const matrix B,
             out[j,2] = NA
         endif
     endloop
+    
     return out
 end function

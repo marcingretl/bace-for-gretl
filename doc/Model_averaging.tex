@@ -134,9 +134,10 @@ approach, and we briefly present them further in this paper
 		with additional expression  that penalizes a model
 		based on the number of candidate models of the same size:
 		\begin{equation}
-			\text{EBIC} = \text{BIC} - \gamma \ln \binom{K}{k_r}.
+			\text{EBIC} = \text{BIC} + \gamma \ln \binom{K}{k_r}.
 			\label{eq: EBIC}
 		\end{equation}
+        BACE uses the historical coefficient $\gamma$ on the log multiplicity, not $2\gamma$ as in Chen and Chen. Thus $\gamma_{\mathrm{BACE}}=2\gamma_{\mathrm{CC}}$ for equal penalties.
 \end{enumerate}
 
 \paragraph{IBIC and model priors.}
@@ -253,18 +254,16 @@ of such distributions \citep[see][]{Ley_Steel_jae_2009,steel2011}:
 		where we assume that $\psi$ follows a Beta
 		distribution with hyperparameters $a$ and $b$, both
 		of which are greater than zero. This results in the
-		following corresponding prior model probabilities%
-		\footnote{The reason why we use the gamma function
-			here instead of the beta function is that
-			\pkg{gretl} provides the former but not the latter.}:
-		\begin{equation}
-			\Prob(M_r) = \frac{\Gamma (K+1)}{\Gamma(k_r+1)\Gamma(K-k_r+1)}\cdot
-			\frac{\Gamma(a+k_r)\Gamma(K+b-k_r)}{\Gamma(a+b+k_r)} \cdot \frac{\Gamma(a+b)}{\Gamma(a)\Gamma(b)}
-			\label{eq:prior_model_probs_binomial-beta}
+		following corresponding prior model probabilities:
+        \begin{equation}
+            \Prob(M_r) =
+            \frac{\Gamma(a+k_r)\Gamma(b+K-k_r)}{\Gamma(a+b+K)}
+            \cdot\frac{\Gamma(a+b)}{\Gamma(a)\Gamma(b)}.
+            \label{eq:prior_model_probs_binomial-beta}
 		\end{equation}
 		with expected model size $\E(W) = K\frac{a}{a+b}$.
 		Furthermore, following \cite{Ley_Steel_jae_2009},
-		we use $a = 1$ as dafault setting.
+		we use $a = 1$ as default setting.
 \end{itemize}
 
 \paragraph{Custom prior.}
@@ -307,10 +306,20 @@ conditional moments are
     \label{eq:custom_size_truncated_moments}
 \end{equation}
 The individual probabilities are not recalibrated to a target
-model size. For the custom prior combined with EBIC, the
-reported effective prior size distribution additionally weights
-$f_K(w)$ by the exponential of the negative EBIC log penalty
-used in model estimation, and is then renormalised.
+model size. The option \texttt{none} gives equal weight to all
+admissible masks, with an implied model-size distribution proportional
+to $\binom{K}{s}$.
+
+For every model prior combined with EBIC, the reported effective
+prior size distribution is
+\begin{equation}
+    p_{\mathrm{eff}}(s)=
+    \frac{p(s)\exp[-(\gamma/2)\ln\binom{K}{s}]}
+         {\sum_{t\,\mathrm{admissible}}p(t)\exp[-(\gamma/2)\ln\binom{K}{t}]}.
+\end{equation}
+This is the size distribution implied by the multiplicity penalty
+and the specified prior, not the posterior size distribution. The
+EBIC score itself is unchanged.
 
 For the Binomial and Beta-binomial priors, we assume that
 the user can specify just one hyperparameter
@@ -331,7 +340,7 @@ together with the corresponding prior model size distribution
 shown in Figure~\ref{fig:model_priors:subfig:uniform-size}.
 
 In the case of a Beta-binomial prior, if we specify
-$W^\star = \frac{K}{2}$, then we have $b = 1$, which results
+$W^\star = \frac{K}{2}$, then $b=a$. With the default $a=1$, this results
 in a uniform prior distribution for the model size. An
 example for $K = 7$ is shown in
 Figure~\ref{fig:model_priors:subfig:beta-binomial-size},
@@ -368,7 +377,7 @@ shown in Figure~\ref{fig:model_priors:subfig:beta-binomial}.
 Sometimes, in a regression model, we do not include a constant
 term \citep[see][]{KrolzigHendry-Computer_automation-2001,Kufel_jae_2020}.
 This modelling strategy means that the model space is reduced
-to $2^{K-1}$ possible combinations by excluding one specification
+to $2^K-1$ possible combinations by excluding one specification
 that consists of only a constant term, i.e., a model with no
 explanatory variables. As a consequence, we should reflect
 this in the \pkg{BACE} modeling by using a truncated prior
@@ -390,11 +399,13 @@ to find the root of the following equation
 	\frac{\E(W)}{1-\Prob(W=0)} - W^\star = 0.
 	\label{eq:solve_for_truncated_dist}
 \end{equation}
-We solve Equation~(\ref{eq:solve_for_truncated_dist})
-numerically using \pkg{gretl}'s built-in \gretlcmd{fzero}
-function. Note that for edge cases, i.e., when
-$W^\star\approx 0$ or $W^\star\approx K$, the solution to
-Equation~(\ref{eq:solve_for_truncated_dist}) may not exist.
+The feasible target is strictly between $1$ and $K$ when
+the empty mask is inadmissible. BACE solves the conditional
+mean equation by bracketed bisection on the log odds (Binomial)
+or log $b$ (Beta-binomial), evaluating normalized size masses
+from log-weight recurrences. This avoids overflow in gamma
+functions and underflow from raising probabilities to large powers.
+The default target for two nonempty candidates is $4/3$.
 Examples for $K=7$ are shown in
 Figures~\ref{fig:model_priors:subfig:uniform-TR}-%
 \ref{fig:model_priors:subfig:beta-binomial-size-TR}.
@@ -495,3 +506,15 @@ restricted computational support rather than repairing the likelihood
 or the evidence approximation. Even on that support, convergence to its
 global stationary distribution requires irreducibility; an exclusion may
 disconnect the one-bit neighbourhood graph.
+
+
+\paragraph{Common estimation sample.}
+Model scores and posterior weights are computed on the same
+complete-case estimation sample. In dynamic models, the maximum
+candidate lag determines the common start of estimation, even for
+masks that omit some or all lags. Available pre-estimation history
+is retained for lag construction. When forecasts are requested,
+the last requested observations are held out of estimation. Interior
+gaps in time-series samples are rejected rather than closing gaps
+and changing the meaning of lags. Interval regression retains valid
+one-sided censoring bounds.

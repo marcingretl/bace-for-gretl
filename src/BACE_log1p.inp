@@ -14,7 +14,7 @@
 
    You should have received a copy of the GNU General Public License
    along with this program. If not, see <http://www.gnu.org/licenses/>.
-   */
+*/
 
 function scalar BACE_log1p (const scalar x)
     # log(1+x), retaining small corrections even when 1+x rounds to 1.
@@ -23,5 +23,6 @@ function scalar BACE_log1p (const scalar x)
     if abs(x) < 1.0e-4
         return x*(1-x*(0.5-x*(1.0/3-x*(0.25-x/5))))
     endif
+
     return log(1+x)
 end function

@@ -1,0 +1,49 @@
+# Short source-tree smoke versions of the five bundled-data examples.
+# Full example simulations deliberately retain their original Nrep settings.
+set verbose off
+include ../library_BACE.inp
+open ../examples/nels.gdt --quiet
+list X = 2..14
+set seed 1000000
+bundle R = BACE(psechoice,X,_(model_type="probit",Nrep=1500,verbosity=0,show_progress=0,do_plot=0))
+assert(R.mc3_completed)
+printf "PASS example NELS\n"
+open ../examples/FLS_41t72.gdt --quiet
+list X = 2..42
+set seed 1000000
+R = BACE(Growth,X,_(model_prior="binomial",bic_type="bic",avg_model_size=7,Nrank=20,Nrep=1500,burn=33,do_joint="myq",verbosity=0,show_progress=0,do_plot=0))
+assert(R.mc3_completed)
+printf "PASS example FLS\n"
+open ../examples/UKM1.gdt --quiet
+lags 4 ; m p y Rn
+list X = p p_1 p_2 p_3 p_4 y y_1 y_2 y_3 y_4 Rn Rn_1 Rn_2 Rn_3 Rn_4
+set seed 1000000
+R = BACE(m,X,_(y_lag=4,with_const=2,model_prior="binomial",bic_type="hbic",Nrank=5,Npredict=16,Nrep=1500,burn=50,verbosity=0,show_progress=0,do_plot=0))
+assert(R.mc3_completed && R.first_obs==5 && R.estimation_nobs==82)
+printf "PASS example UKM1 (no duplicate history trimming)\n"
+open ../examples/UK_Inflation_1875-1991.gdt --quiet
+series p0p = po-p
+diff pe Ur w c m n Rs Rl po
+lags 1 ; yd md nd Ud er c S p po Rl d_pe d_Ur d_w d_c d_m d_n d_Rs d_Rl d_po pistar cstar p0p
+list X = yd_1 md_1 nd_1 Ud_1 S_1 Rl_1 d_pe d_pe_1 d_Ur_1 d_w_1 d_c_1 d_m_1 d_n_1 d_Rs_1 d_Rl_1 d_po_1 Id pistar_1
+set seed 1000000
+R = BACE(d_p,X,_(y_lag=1,with_const=2,model_prior="binomial",bic_type="bic",Nrep=1500,burn=25,verbosity=0,show_progress=0,do_plot=0))
+assert(R.mc3_completed)
+printf "PASS example UK inflation\n"
+open ../examples/birthwt.gdt --quiet
+list X = age lwt Drace_2 Drace_3 smoke ptl ht ui ftv
+set seed 1000000
+R = BACE(low,X,_(model_type="logit",model_prior="none",bic_type="hbic",Nrep=1500,do_joint="myq",verbosity=0,show_progress=0,do_plot=0))
+assert(R.mc3_completed)
+matrix psi = seq(1,9)'/10
+rnameset(psi,X)
+R = BACE(low,X,_(model_type="logit",psi=psi,bic_type="hbic",Nrep=1500,do_joint="myq",verbosity=0,show_progress=0,do_plot=0))
+assert(R.mc3_completed)
+printf "PASS example birthweight (uniform and custom prior)\n"
+open ../examples/tobit.gdt --quiet
+list X = read math proggeneral progvocational
+set seed 1000000
+R = BACE(apt,X,_(model_type="tobit",high=800,Nrep=1500,verbosity=0,show_progress=0,do_plot=0))
+assert(R.mc3_completed)
+printf "PASS example Tobit\n"
+printf "All bundled-data example smoke checks passed.\n"
