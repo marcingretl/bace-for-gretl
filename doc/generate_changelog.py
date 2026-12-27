@@ -48,7 +48,7 @@ def render(lines, historical=False, include_unreleased=False):
     while i < len(lines):
         line = lines[i]
         i += 1
-        if historical and re.fullmatch(r'\d+(?:\.\d+)+', line.strip()) and i < len(lines) and re.fullmatch(r'-+', lines[i].strip()):
+        if historical and re.fullmatch(r'\d+(?:\.\d+)+(?: \(unreleased development version\))?', line.strip()) and i < len(lines) and re.fullmatch(r'-+', lines[i].strip()):
             close_list()
             active = True
             i += 1

@@ -1,7 +1,8 @@
 # Changelog
 
-All notable changes after version 3.21 will be documented here.
-For versions 1.0–3.21, see [ChangeLog.txt](ChangeLog.txt).
+All notable changes starting with version 4.0 are documented here.
+Version 3.2 was the last official release before 4.0. For the historical
+changelog, see [ChangeLog.txt](ChangeLog.txt).
 
 ## [4.0] - 2026-12-27
 
@@ -77,12 +78,34 @@ For versions 1.0–3.21, see [ChangeLog.txt](ChangeLog.txt).
   for all seven measures; preserve their historical interior formulae
   and scales. Print the correct sign of each infinity proxy and retain
   missing heatmap cells as missing rather than zero.
+  
+- Corrected the information-matrix normalisation for IBIC (ibic, numeric
+  option 3); retained the previous formula as ibic_legacy (option 5) for
+  reproducibility. Other criterion identifiers are unchanged.
+- Prior mean, standard deviation and distribution of model size for custom
+  individual inclusion probabilities, including the case where the empty
+  model is excluded.
+- Numerically stable normalization of analytical model probabilities, fixing
+  the previous underflow workaround.
+- Separate correlations between analytical and numerical model probabilities
+  for all distinct models occurring after burn-in and for models in the
+  ranking.
+- New prob_corr_all and prob_corr_rank entries in the result bundle.
+- Memory-efficient execution mode (lean, default), available for all
+  supported estimators, with the original fast mode available as an
+  alternative.
+- Avoided bulk copying of the model cache during post-burn-in selection and
+  ranking.
+- Poisson point forecasts no longer require unavailable forecast standard
+  errors; predictive standard deviations are reported as missing.
 
 ### Changed
 
+- BACE 4.0 supersedes the last official release, 3.2; version 3.21
+  was an unreleased development version.
 - Report exact rank deficiencies explicitly rather than silently dropping
   candidate variables and changing the model search space.
-- Move the historical release notes (1.0–3.21) out of the LaTeX manual into
+- Move the historical changelog (1.0–3.2) out of the LaTeX manual into
   `ChangeLog.txt`. Maintain future release notes in this file.
 - Generate the version-history appendix of the PDF manual from both
   changelog files when building the documentation.
