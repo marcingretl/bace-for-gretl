@@ -4,7 +4,7 @@
 
 BACE combines classical parameter estimation (OLS or maximum likelihood) with approximations to Bayesian model probabilities. This makes it possible to account for **model uncertainty** without having to estimate a separate full Bayesian model for every candidate specification.
 
-**Version:** 4.0  
+**Version:** 4.01  
 **Minimum gretl version:** 2026a  
 **Authors:** Marcin Błażejowski and Jacek Kwiatkowski  
 **Official project:** [SourceForge](https://sourceforge.net/projects/bace-for-gretl/)  
@@ -144,6 +144,24 @@ Additional resources:
 - [SVN source repository](https://sourceforge.net/p/bace-for-gretl/code/)
 - [BACE package documentation (PDF)](https://gretl.sourceforge.net/current_fnfiles/unzipped/BACE.pdf)
 - [SourceForge issue tracker](https://sourceforge.net/p/bace-for-gretl/tickets/)
+
+## BACE 4.01: corrected jointness and model coverage
+
+MYQ applies the half-count adjustment to integer contingency-table counts
+from all retained MC³ states, including self-transitions. BACE 4.0 and
+earlier applied it to normalized probabilities. Estimation, sampling,
+posterior inclusion probabilities, raw joint frequencies and the other
+six jointness formulae are unchanged (infinities are now represented as
+actual signed infinities). Existing complete result bundles
+with joint frequencies and Nrep/Nburn can be reprinted and replotted with
+the corrected package without repeating estimation.
+
+The cumulative posterior model mass now includes the final visited
+model and reports the first rank crossing each coverage threshold.
+The jointness report uses measure-specific bands (including MYQ);
+heatmaps use fixed bounds for YQ/MYQ. Automatic plotting is independent
+of verbosity. To refresh the stored coverage fields of an older bundle,
+rerun its original estimation with the same seed and options.
 
 ## Migration to BACE 4.0
 

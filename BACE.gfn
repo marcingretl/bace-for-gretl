@@ -2,8 +2,8 @@
 <gretl-functions>
 <gretl-function-package name="BACE" minver="2026a" lives-in-subdir="true">
 <author email="marcin@gretlconference.org">Marcin Błażejowski, Jacek Kwiatkowski</author>
-<version>4.0</version>
-<date>2026-12-28</date>
+<version>4.01</version>
+<date>2026-12-31</date>
 <description>Bayesian Averaging of Classical Estimates (BACE) procedure</description>
 <tags>C20 C52</tags>
 <label>BACE</label>
@@ -133,9 +133,9 @@ else
   set force_decpoint off
   if MODEL[&quot;verbosity&quot;]
     BACE_Print(&amp;MODEL)
-    if MODEL[&quot;do_plot&quot;]
-      BACE_Plot(&amp;MODEL)
-    endif
+  endif
+  if MODEL[&quot;do_plot&quot;]
+    BACE_Plot(&amp;MODEL)
   endif
 endif
 
@@ -514,38 +514,40 @@ if M.do_joint
   scalar pair = 0
   loop i=1..M.k
     loop j=i+1..M.k
-      if !isnan(jointess_measure[i,j]) &amp;&amp; abs(jointess_measure[i,j]) &gt; 1
+      scalar cls = BACE_jointness_class(jointess_measure[i,j], M.do_joint)
+      if cls
         pair += 1
         pairs[pair,1] = jointess_measure[i,j]
         pairs[pair,2] = i
         pairs[pair,3] = j
-        if (jointess_measure[i,j] &lt; 0)
-          if (jointess_measure[i,j] &lt; -2)
-            strong_sub += 1
-          else
-            significant_sub += 1
-          endif
-        else
-          if jointess_measure[i,j] &gt; 2
-            strong_com += 1
-          else
-            significant_com += 1
-          endif
-        endif
+        strong_sub += (cls == -2)
+        significant_sub += (cls == -1)
+        significant_com += (cls == 1)
+        strong_com += (cls == 2)
       endif
     endloop
   endloop
   if pair &gt; 0
-    pairs = msortby(pairs[1:pair, ], 1)
+    # Sort by class/value, using finite ordering keys for infinities.
+    matrix key = pairs[1:pair,1]
+    loop i=1..pair
+      if sum({key[i]} .= -1/0)
+        key[i] = -1e300
+      elif sum({key[i]} .= 1/0)
+        key[i] = 1e300
+      endif
+    endloop
+    matrix order = msortby(key ~ seq(1,pair)', 1)
+    pairs = pairs[order[,2],]
     scalar shift = 0
     if strong_sub &gt; 0
       BACE_jointness_pairs(&quot;Strong substitutes:&quot;, &amp;strong_sub, &amp;shift, &amp;pairs, M.jointness_m)
     endif
     if significant_sub &gt; 0
-      BACE_jointness_pairs(&quot;Significant substitutes:&quot;, &amp;significant_sub, &amp;shift, &amp;pairs, M.jointness_m)
+      BACE_jointness_pairs(&quot;Moderate substitutes:&quot;, &amp;significant_sub, &amp;shift, &amp;pairs, M.jointness_m)
     endif
     if significant_com &gt; 0
-      BACE_jointness_pairs(&quot;Significant complements:&quot;, &amp;significant_com, &amp;shift, &amp;pairs, M.jointness_m)
+      BACE_jointness_pairs(&quot;Moderate complements:&quot;, &amp;significant_com, &amp;shift, &amp;pairs, M.jointness_m)
     endif
     if strong_com &gt; 0
       BACE_jointness_pairs(&quot;Strong complements:&quot;, &amp;strong_com, &amp;shift, &amp;pairs, M.jointness_m)
@@ -613,11 +615,8 @@ strings title
 
 if inbundle(MODEL, &quot;plotspec&quot;) &amp;&amp; MODEL.plotspec != &quot;&quot;
   basename = MODEL.plotspec
-elif $sysinfo.gui_mode || strstr($gnuplot, &quot;gp-executor&quot;) != &quot;&quot; # gretl4py workaround
-  basename = &quot;display&quot;
 else
-  # CLI: default to producing .plt files
-  basename = sprintf(&quot;%s.plt&quot;, strftime($now[1], &quot;%Y%m%d%H%M%S&quot;))
+  basename = BACE_plot_basename()
 endif
 
 # Prior moments also exist for the uniform-mask case (none).
@@ -637,11 +636,7 @@ endif
 #						Heatmaps						#
 #########################################################
 # Heatmap for variable inclusion
-if rows(MODEL.models_probs_percents) == 1
-  printf &quot;Variables Inclusions: there is just one model in ranking, nothing to plot.\n&quot;
-else
-  BACE_heatmap(MODEL, &quot;inclusions&quot;, basename)
-endif
+BACE_heatmap(MODEL, &quot;inclusions&quot;, basename)
 
 # Heatmap for jointness
 if MODEL.do_joint
@@ -680,25 +675,22 @@ if error
   printf &quot;Model Size Distribution: %s\n&quot;, errmsg(error)
 endif
 
-# Models size CDF
-if rows(MODEL.models_probs_percents) == 1
-  printf &quot;CDF of Model Size: there is just one model in ranking, nothing to plot.\n&quot;
-else
-  plotmat = MODEL.models_probs_cdf
-  output = BACE_get_plot_outname(basename, &quot;-CDF&quot;)
-  xtics = rows(plotmat) &lt; 20 ? &quot;set xtics 1&quot; : &quot;&quot;
-  catch plot plotmat
-    options with-line fit=none
-    literal set grid
-    printf &quot;%s&quot;, xtics
-    printf &quot;set title \&quot;%s\&quot;&quot;, &quot;CDF of Model Size&quot;
-    printf &quot;set xlabel \&quot;%s\&quot;&quot;, &quot;Number of Models&quot;
-    printf &quot;set ylabel \&quot;%s\&quot;&quot;, &quot;Posterior Probability Mass&quot;
-  end plot --output=&quot;@output&quot;
-  error = $error
-  if error
-    printf &quot;CDF of Model Size: %s\n&quot;, errmsg(error)
-  endif
+# Cumulative posterior mass, including the origin and endpoint.
+plotmat = {0,0} | MODEL.models_probs_cdf
+output = BACE_get_plot_outname(basename, &quot;-CDF&quot;)
+xtics = rows(plotmat) &lt; 20 ? &quot;set xtics 1&quot; : &quot;&quot;
+catch plot plotmat
+  options with-lp fit=none
+  literal set grid
+  literal set yrange [0:1.02]
+  printf &quot;%s&quot;, xtics
+  printf &quot;set title \&quot;Cumulative Posterior Model Mass\&quot;&quot;
+  printf &quot;set xlabel \&quot;Number of Models\&quot;&quot;
+  printf &quot;set ylabel \&quot;Posterior Probability Mass\&quot;&quot;
+end plot --output=&quot;@output&quot;
+error = $error
+if error
+  printf &quot;Cumulative Posterior Model Mass: %s\n&quot;, errmsg(error)
 endif
 
 # Priors
@@ -1224,14 +1216,147 @@ loop i=1..n_pairs
   pair_names += &quot; &quot; ~ cnameget(jointness_m, pairs_related[i,2]) ~ &quot;,&quot; ~ cnameget(jointness_m, pairs_related[i,3])
 endloop
 matrix pairs_related = pairs_related[,1]
-loop i=1..nelem(pairs_related)
-  if ok(pairs_related[i]) &amp;&amp; abs(pairs_related[i]) == 999
-    pairs_related[i] = sgn(pairs_related[i]) * 1/0
-  endif
-endloop
 printf &quot;\n%s\n&quot;, MODE
 rnameset(pairs_related, pair_names)
 eval pairs_related
+</code>
+</gretl-function>
+<gretl-function name="BACE_rank_summary" type="void" private="1">
+ <params count="1">
+  <param name="M" type="bundleref"/>
+ </params>
+<code># Cumulative integer counts in descending empirical frequency order.
+matrix counts = M.models_probs_cum
+scalar R = rows(counts)
+scalar n = M.Nrep-M.Nburn
+scalar step = xmax(1,int(R/100))
+matrix ix = seq(1,R,step)'
+if ix[end] != R
+  ix |= R
+endif
+M.models_probs_cdf = (counts[ix]/n) ~ ix
+
+# First rank crossing each threshold, using exact integer comparisons.
+# Report the union with fixed ranks and the endpoint, once and in order.
+matrix fixed = {5;25;50;75;100}
+matrix ranks = R | selifr(fixed,fixed .&lt;= R)
+matrix thresholds = {50;75;90;95;99}
+loop i=1..rows(thresholds)
+  scalar pct = thresholds[i]
+  ranks |= sum(100*counts .&lt; pct*n)+1
+endloop
+ranks = values(ranks)
+M.models_probs_percents = ranks ~ (counts[ranks]/n)
+M.models_probs_cum = counts/n
+</code>
+</gretl-function>
+<gretl-function name="BACE_jointness_class" type="scalar" private="1">
+ <params count="2">
+  <param name="x" type="scalar"/>
+  <param name="measure" type="int"/>
+ </params>
+<code># Descriptive bands, not tests of statistical significance.
+# Ley-Steel bands use the odds LS2 (or the equivalent LS1 probability).
+scalar low2 = -2
+scalar low1 = -1
+scalar high1 = 1
+scalar high2 = 2
+if measure == 3
+  # BACE reports log(LS1), not LS1 itself.
+  low2 = -log(1+exp(2))
+  low1 = -log(1+exp(1))
+  high1 = -log(1+exp(-1))
+  high2 = -log(1+exp(-2))
+elif measure == 7
+  low2 = -0.65
+  low1 = -0.3
+  high1 = 0.3
+  high2 = 0.65
+elif measure != 1 &amp;&amp; measure != 2 &amp;&amp; measure != 4
+  return 0
+endif
+# Scalar comparisons to nonfinite values are indeterminate in hansl.
+if !ok(x)
+  matrix value = {x}
+  if sum(value .= -1/0)
+    return -2
+  elif sum(value .= 1/0)
+    return 2
+  endif
+  return 0
+endif
+if x &lt;= low2
+  return -2
+elif x &lt;= low1
+  return -1
+elif x &gt;= high2
+  return 2
+elif x &gt;= high1
+  return 1
+endif
+return 0
+</code>
+</gretl-function>
+<gretl-function name="BACE_jointness_plot_scale" type="bundle" private="1">
+ <params count="2">
+  <param name="m" type="matrix" const="true"/>
+  <param name="measure" type="int"/>
+ </params>
+<code># Finite plotting range; the numerical statistics themselves never change.
+scalar cap = 1
+if measure != 6 &amp;&amp; measure != 7
+  cap = 2
+  loop i=1..rows(m)
+    loop j=i+1..cols(m)
+      if ok(m[i,j])
+        cap = xmax(cap,abs(m[i,j]))
+      endif
+    endloop
+  endloop
+endif
+matrix grid = m
+loop i=1..rows(m)
+  loop j=1..cols(m)
+    if !ok(m[i,j])
+      if sum({m[i,j]} .= 1/0)
+        grid[i,j] = cap
+      elif sum({m[i,j]} .= -1/0)
+        grid[i,j] = -cap
+      endif
+    endif
+  endloop
+endloop
+scalar lo = -cap
+return _(grid=grid, lower=lo, upper=cap, defined=nelem(m)-sum(missing(grid)))
+</code>
+</gretl-function>
+<gretl-function name="BACE_plot_basename" type="string" private="1">
+<code>if $sysinfo.gui_mode || strstr($gnuplot, &quot;gp-executor&quot;) != &quot;&quot;
+  return &quot;display&quot;
+endif
+# Retain gretl's workdir and timestamp convention, but do not
+# overwrite an earlier set of scripts from the same second.
+string root = strftime($now[1], &quot;%Y%m%d%H%M%S&quot;)
+string base = root
+strings suffixes = defarray(&quot;-PIP.plt&quot;,&quot;-Jointness.plt&quot;,&quot;-MSD.plt&quot;,&quot;-CDF.plt&quot;,&quot;-MPD.plt&quot;,&quot;-predict.plt&quot;,&quot;-fitted.plt&quot;)
+string probe
+scalar i = 0
+loop while 1
+  scalar used = 0
+  loop j=1..nelem(suffixes)
+    catch probe = readfile($workdir~&quot;/&quot;~base~suffixes[j])
+    if !$error
+      used = 1
+      break
+    endif
+  endloop
+  if !used
+    break
+  endif
+  i += 1
+  base = sprintf(&quot;%s-%d&quot;,root,i)
+endloop
+return base ~ &quot;.plt&quot;
 </code>
 </gretl-function>
 <gretl-function name="BACE_summary" type="void" private="1">
@@ -1242,9 +1367,9 @@ eval pairs_related
 We summarise some BACE results and deleting redundant items from the returned bundle.
 */
 BACE_print_status(&quot;Summarizing&quot;)
-scalar tmps, factor, k
+scalar k
 strings title
-matrix percents1, percents2, tmpm
+matrix tmpm
 scalar NORM = M.Nrep - M.Nburn
 series Y = M.Y
 scalar yvals = M.model_type == &quot;mlogit&quot; ? nelem(M.yvals)-1 : 1
@@ -1317,55 +1442,8 @@ if M.prior_based_bic
 endif
 cnameset(M.mod_sizes, title)
 
-# Models size CDF
-M.models_probs_cum = M.models_probs_cum / NORM
-if M.post_n_models_accepted &lt; 100
-  factor = 1
-else
-  factor = int(M.post_n_models_accepted/100)
-endif
-M.models_probs_cdf = seq(1, M.post_n_models_accepted, factor)'
-M.models_probs_cdf = M.models_probs_cum[M.models_probs_cdf] ~ M.models_probs_cdf
-
-# Best 100 models
-percents1 = { 5; 25; 50; 75; 100 }
-percents1 = selifr(percents1, percents1 .&lt; M.post_n_models_accepted)
-percents1 = percents1 ~ zeros(nelem(percents1))
-if rows(percents1) &gt; 0
-  loop i=1..rows(percents1)
-    percents1[i,2] = M.models_probs_cum[percents1[i,1]]
-  endloop
-  percents1 = selifr(percents1, percents1[,2] .&gt; 0)
-endif
-
-# We look for certain percentiles
-percents2 = { 50; 75; 90; 95; 99 }
-if nelem(percents1) &gt; 0
-  percents2 = selifr(percents2, percents2 .&gt; percents1[end,end])
-  tmps = percents1[rows(percents1),1]
-else
-  tmps = 1
-endif
-percents2 = zeros(nelem(percents2)) ~ percents2
-nr = 1
-loop i=tmps..M.post_n_models_accepted-1
-  if 100*M.models_probs_cum[i] &gt;= percents2[nr,2]
-    percents2[nr,1] = i
-    percents2[nr++,2] = M.models_probs_cum[i]
-  endif
-  if nr == rows(percents2)+1 || nr &gt; M.post_n_models_accepted
-    break
-  endif
-endloop
-percents2 = selifr(percents2, percents2[,1] .&gt; 0)
-M.models_probs_percents = percents2 | { M.post_n_models_accepted , 1 }
-if nelem(percents1) &gt; 0
-  tmps = sum(contains(percents2[,1], percents1[,1]))
-  if tmps &gt; 0
-    M.models_probs_percents = M.models_probs_percents[tmps+1:end,]
-  endif
-  M.models_probs_percents = percents1 | M.models_probs_percents
-endif
+# Cumulative posterior mass of distinct models.
+BACE_rank_summary(&amp;M)
 
 # Label the already-finalized coefficient moments.
 title = defarray(&quot;PIP&quot;, &quot;Mean&quot;, &quot;Std.Dev.&quot;, &quot;Cond.Mean&quot;, &quot;Cond.Std.Dev.&quot;)
@@ -2764,13 +2842,31 @@ a, b, c, d - scalars according to Hofmarcher,Crespo Cuaresma,Grün,Humer,Moser, 
 Returns: matrix with computed jointness measure
 */
 matrix var_prob
-scalar loghuge = 999 # signed proxy for infinity in tables and heatmaps
 if M.with_const == 1
   var_prob = M.Post_Results[2:,1]
 else
   var_prob = M.Post_Results[,1]
 endif
 matrix jointness_measure = zeros(rows(M.jointness_m), cols(M.jointness_m))
+
+# MYQ alone is not invariant to the scale of the contingency table.
+# BACE_summary stores frequencies divided by the number of retained
+# states (including rejected/self transitions), not accepted moves.
+scalar retained = NA
+if M.do_joint == 7
+  if !inbundle(M,&quot;Nrep&quot;) || !inbundle(M,&quot;Nburn&quot;)
+    funcerr &quot;BACE: MYQ requires the retained draw count (Nrep-Nburn)&quot;
+  endif
+  retained = M.Nrep-M.Nburn
+  if !ok(M.Nrep) || !ok(M.Nburn) || M.Nrep != round(M.Nrep) || M.Nburn != round(M.Nburn) || M.Nburn &lt; 0 || !ok(retained) || retained &lt; 1
+    funcerr &quot;BACE: invalid retained draw count for MYQ&quot;
+  endif
+  if inbundle(M,&quot;mc3_retained_draws&quot;)
+    if !ok(M.mc3_retained_draws) || M.mc3_retained_draws != retained
+      funcerr &quot;BACE: inconsistent retained draw count for MYQ&quot;
+    endif
+  endif
+endif
 
 loop i=1..M.k
   loop j=i+1..M.k
@@ -2782,7 +2878,26 @@ loop i=1..M.k
     # Reconstruct the cells from separately normalized frequencies.
     # Remove cancellation noise at a zero cell (within a few ulps).
     # A materially inconsistent or missing table is not meaningful.
-    if sum(ok({a,b,c,d})) == 4 &amp;&amp; min({a,b,c,d}) &gt;= -1.0e-15
+    if M.do_joint == 7
+      # Recover integer joint and marginal counts independently
+      # before taking differences. A tolerance in count units
+      # allows for floating-point normalization, not fractional
+      # counts or inconsistent contingency tables.
+      scalar aj = retained*a
+      scalar pi = retained*var_prob[i]
+      scalar pj = retained*var_prob[j]
+      if sum(ok({aj,pi,pj})) == 3
+        a = round(aj)
+        b = round(pi)-a
+        c = round(pj)-a
+        d = retained-a-b-c
+        if max(abs({aj-a,pi-round(pi),pj-round(pj)})) &lt;= 1e-5 &amp;&amp; min({a,b,c,d}) &gt;= 0
+          # Expanded count-scale formula (the denominator
+          # includes the historical subtraction of 1/2).
+          val = (a*d-b*c+0.5*(a+d-b-c))/(a*d+b*c+0.5*retained)
+        endif
+      endif
+    elif sum(ok({a,b,c,d})) == 4 &amp;&amp; min({a,b,c,d}) &gt;= -1.0e-15
       if abs(b) &lt;= 1.0e-15
         b = 0
       endif
@@ -2821,24 +2936,22 @@ loop i=1..M.k
             if num &gt; 0 &amp;&amp; den &gt; 0
               val = scale*log(num/den)
             elif num &gt; 0 &amp;&amp; den == 0
-              val = loghuge
+              val = 1/0
             elif num == 0 &amp;&amp; den &gt; 0
-              val = -loghuge
+              val = -1/0
             endif
           endif
         elif M.do_joint == 6 # Yule's Q
           if a*d+b*c &gt; 0
             val = (a*d-b*c)/(a*d+b*c)
           endif
-        elif M.do_joint == 7 # Modified Yule's Q
-          val = ((a+0.5)*(d+0.5)-(b+0.5)*(c+0.5)) / ((a+0.5)*(d+0.5)+(b+0.5)*(c+0.5)-0.5)
         endif
       endif
     endif
     jointness_measure[i,j] = val
+    jointness_measure[j,i] = val
   endloop
 endloop
-jointness_measure = jointness_measure + upper(jointness_measure)'
 jointness_measure[diag] = NA
 
 cnameset(jointness_measure, cnameget(M.jointness_m))
@@ -3140,18 +3253,31 @@ loop i=1..nelem(OverloadableKeys)
       return err
     endif
   elif typestr(typeof(UserOpts[arg_name])) == &quot;scalar&quot; &amp;&amp; arg_name == &quot;model_type&quot;
-    if UserOpts[arg_name] &lt;= nelem(ModelTypes)
-      UserOpts[arg_name] = ModelTypes[UserOpts[arg_name]]
-    else
-      err = sprintf(&quot;Model type value (model_type=%d) is out of bounds (must be &lt;= %d)&quot;, UserOpts[arg_name], nelem(ModelTypes))
-      return err
+    scalar mt = UserOpts[arg_name]
+    if !ok(mt) || mt &lt; 1 || mt &gt; nelem(ModelTypes) || mt != round(mt)
+      return &quot;model_type must be an integer in [1,7] or a valid string&quot;
     endif
+    UserOpts[arg_name] = ModelTypes[mt]
     #endif
   elif typeof(UserOpts[arg_name]) &amp;&amp; !nelem(instrings(defarray(&quot;scalar&quot;, &quot;string&quot;), typestr(typeof(UserOpts[arg_name]))))
     err = sprintf(&quot;'%s' should either scalar or string, is %s&quot;, arg_name , typestr(inbundle(UserOpts, arg_name)))
     return err
   endif
 endloop
+
+# Validate scalar inputs before using them to derive defaults.
+strings finite_keys = Integers + Booleans + defarray(&quot;alpha&quot;,&quot;gamma&quot;,&quot;a&quot;,&quot;binary_threshold&quot;)
+loop foreach key finite_keys
+  if inbundle(UserOpts,&quot;$key&quot;)
+    if typeof(UserOpts[&quot;$key&quot;]) != 1
+      return sprintf(&quot;Argument %s must be a scalar&quot;,&quot;$key&quot;)
+    endif
+    if !ok(UserOpts[&quot;$key&quot;])
+      return sprintf(&quot;Argument %s must be finite&quot;,&quot;$key&quot;)
+    endif
+  endif
+endloop
+# low/high may explicitly be NA for censoring; psi has a separate check.
 
 # we set the default Nrep conditional on k
 if k &lt;= 15
@@ -3265,14 +3391,15 @@ if err2
     err += sprintf(&quot;\t%s\n&quot;, getkeys(Options)[i])
   endloop
   err += sprintf(&quot; Look at the PDF documentation for expected types of arguments.&quot;)
+  return err
 endif
 
 # we check integers
 loop i=1..nelem(Integers)
   arg_name = Integers[i]
   arg_val = Options[arg_name]
-  if arg_val != int(arg_val)
-    err += sprintf(&quot;Argument %s must be an integer&quot;, arg_name)
+  if !ok(arg_val) || abs(arg_val) &gt; 2147483647 || arg_val != round(arg_val)
+    return sprintf(&quot;Argument %s must be a representable integer&quot;, arg_name)
   endif
 endloop
 
@@ -3280,14 +3407,18 @@ endloop
 loop i=1..nelem(Booleans)
   arg_name = Booleans[i]
   arg_val = Options[arg_name]
-  if arg_val != int(arg_val) || arg_val &lt; 0 || arg_val &gt; 1
-    err += sprintf(&quot;Argument %s must be a bool&quot;, arg_name)
+  if !ok(arg_val) || abs(arg_val) &gt; 2147483647 || arg_val != round(arg_val) || arg_val &lt; 0 || arg_val &gt; 1
+    return sprintf(&quot;Argument %s must be a bool&quot;, arg_name)
   endif
 endloop
 
 # we check model type
-if inbundle(UserOpts, &quot;model_type&quot;) &amp;&amp; strlen(UserOpts[&quot;model_type&quot;]) &amp;&amp; !nelem(instrings(ModelTypes, UserOpts[&quot;model_type&quot;]))
+if inbundle(UserOpts, &quot;model_type&quot;) &amp;&amp; !nelem(instrings(ModelTypes, UserOpts[&quot;model_type&quot;]))
   err += sprintf(&quot;Unknown model type: '%s'&quot;, UserOpts[&quot;model_type&quot;])
+endif
+
+if (Options.model_prior == 1 || Options.model_prior == 2) &amp;&amp; !ok(Options.avg_model_size)
+  return &quot;Average model size must be finite&quot;
 endif
 
 # we check arguments for valid values
@@ -3303,10 +3434,14 @@ elif Options.do_joint &lt; 0 || Options.do_joint &gt; 7
   err += &quot;Jointess type (do_joint) takes the integer values in the range [1; 7]&quot;
 elif Options.Npredict &lt; 0
   err += &quot;Number of out-of-sample forecasts (Npredict) takes the integer values&quot;
-elif Options.Npredict &gt;= round($nobs/2)
-  printf(&quot;Number of out-of-sample forecasts is more than 50%s of sample length.\n&quot;, &quot;%&quot;)
+elif Options.Npredict &gt;= $nobs
+  err += &quot;Npredict must be smaller than the available sample&quot;
 elif Options.Nrep &lt; 1
   err += &quot;Total number of replications (Nrep) must be positive&quot;
+elif Options.Nrep &gt; 715827882
+  err += &quot;Nrep exceeds the current loop_maxiter limit (3*Nrep)&quot;
+elif Options.Nrank &lt; 1
+  err += &quot;Nrank must be positive&quot;
 elif Options.burn &lt; 0 || Options.burn &gt; 99
   err += &quot;Percentage of burn-in draws (do_burn) takes the integer values in the range [0; 99]&quot;
 elif round(Options.burn/100*Options.Nrep) &gt;= Options.Nrep
@@ -3327,6 +3462,10 @@ elif sum(ok(Options.psi)) &amp;&amp; Options.model_prior &lt; 3
   err += sprintf(&quot;You may not mix %s model prior with Prior Inclusion Probabilities (psi)&quot;, ModelPriorTypes[Options.model_prior+1])
 elif Options.a &lt;= 0
   err += &quot;Hyperparameter 'a' must be greater than zero&quot;
+endif
+
+if !strlen(err) &amp;&amp; Options.Npredict &gt;= round($nobs/2)
+  printf(&quot;Number of out-of-sample forecasts is at least 50%s of sample length.\n&quot;, &quot;%&quot;)
 endif
 
 # we save options in M
@@ -3354,9 +3493,10 @@ return err
 M - BACE result bundle, MODE - string indicating image mode {&quot;inclusions&quot;, &quot;jointness&quot;}
 basename	- basename for gnuplot output specification
 */
-scalar height, width, minval, maxval, error
-string grid, title, xlabel, ylabel, xtics, ytics, colorbox, palette, rotate, output, insert
+scalar height, width, error
+string grid, title, xlabel, ylabel, xtics, ytics, colorbox, palette, rotate, output, insert, cbrange
 matrix m
+scalar nrows, ncols
 strings all_names_sp_m
 
 # If we have model with const we ommit the first element
@@ -3380,6 +3520,7 @@ if MODE == &quot;inclusions&quot;
   endloop
   m = mreverse(m')
   palette = &quot;0 'white', 1 'dark-green'&quot;
+  cbrange = &quot;set cbrange [0:1]&quot;
   insert = &quot;-PIP&quot;
 else
   title = sprintf(&quot;Jointness Based on %s&quot;, M.jointess_measure_names[M.do_joint])
@@ -3388,22 +3529,26 @@ else
   height = xmin(xmax(int(M.k/41*1024), 640), 900)
   width = xmin(xmax(int(M.k/41*1024), 900), 1024)
   m = BACE_jointness_measure(M)
-  m[diag] = 0
-  minval = minc(minr(misszero(m)))
-  maxval = maxc(maxr(misszero(m)))
-  m[diag] = NA # or set to zero?
-  m = mreverse(m)
-  if minval == 0 &amp;&amp; maxval == 0
-    palette = &quot;-1 'blue', 0 'white', 1 'red'&quot;
-  elif maxval == 0
-    palette = sprintf(&quot;%s 'blue', 0 'white'&quot;, strsub(sprintf(&quot;%f&quot;, minval), &quot;,&quot;, &quot;.&quot;))
-  elif minval == 0
-    palette = sprintf(&quot;0 'white', %s 'red'&quot;, strsub(sprintf(&quot;%f&quot;, maxval), &quot;,&quot;, &quot;.&quot;))
-  else
-    palette = sprintf(&quot;%s 'blue', 0 'white', %s 'red'&quot;, strsub(sprintf(&quot;%f&quot;, minval), &quot;,&quot;, &quot;.&quot;), strsub(sprintf(&quot;%f&quot;, maxval), &quot;,&quot;, &quot;.&quot;))
+  bundle scale = BACE_jointness_plot_scale(m,M.do_joint)
+  if scale.defined == 0
+    printf &quot;%s: no defined pairs to plot.\n&quot;, title
+    return
   endif
+  m = mreverse(scale.grid)
+  string bound = strsub(sprintf(&quot;%.17g&quot;,scale.upper), &quot;,&quot;, &quot;.&quot;)
+  palette = sprintf(&quot;-%s 'blue', 0 'white', %s 'red'&quot;,bound,bound)
+  cbrange = sprintf(&quot;set cbrange [-%s:%s]&quot;,bound,bound)
   rotate = &quot;set xtics rotate by 45 right&quot;
   insert = &quot;-Jointness&quot;
+endif
+
+nrows = rows(m)
+ncols = cols(m)
+if nrows == 1
+  m |= NA*ones(1,ncols)
+endif
+if ncols == 1
+  m ~= NA*ones(rows(m),1)
 endif
 
 # We set tics
@@ -3437,22 +3582,19 @@ else
   endloop
 endif
 
-# We need to cast given matrix to its string representation
+# All cells including padding must preserve missingness.
 if nelem(cnameget(m))
-  # mask column names, if present
   grid = &quot;#&quot;
 endif
+set force_decpoint on
 if MODE == &quot;inclusions&quot;
-  # @m will be integer-valued
-  grid ~= sprintf(&quot;%2d&quot;, m)
+  grid ~= sprintf(&quot;%2.0f&quot;,m)
 else
-  # @m will be real-valued
-  set force_decpoint on
-  # Keep undefined jointness distinct from a genuinely zero measure.
-  # The plot declares nan as a missing value.
-  grid ~= sprintf(&quot;%8.4f&quot;, m)
-  set force_decpoint off
+  grid ~= sprintf(&quot;%8.4f&quot;,m)
 endif
+string xrange = strsub(sprintf(&quot;set xrange [-0.5:%.1f]&quot;,ncols-0.5),&quot;,&quot;,&quot;.&quot;)
+string yrange = strsub(sprintf(&quot;set yrange [-0.5:%.1f]&quot;,nrows-0.5),&quot;,&quot;,&quot;.&quot;)
+set force_decpoint off
 
 # Construct the string for the plot --output option
 output = BACE_get_plot_outname(basename, insert)
@@ -3468,6 +3610,9 @@ catch plot
   literal set mx2tics 2
   literal set my2tics 2
   printf &quot;set palette defined (%s)&quot;, palette
+  printf &quot;%s&quot;, cbrange
+  printf &quot;%s&quot;, xrange
+  printf &quot;%s&quot;, yrange
   printf &quot;set title \&quot;%s\&quot;&quot;, title
   printf &quot;set xlabel \&quot;%s\&quot;&quot;, xlabel
   printf &quot;set ylabel \&quot;%s\&quot;&quot;, ylabel
@@ -3475,7 +3620,6 @@ catch plot
   printf &quot;set ytics %s&quot;, ytics
   printf &quot;%s&quot;, colorbox
   printf &quot;%s&quot;, rotate
-  literal set autoscale fix
   literal set link x
   literal set link y
   literal set grid front mx2tics my2tics lw 2 lt -1 lc rgb 'white'

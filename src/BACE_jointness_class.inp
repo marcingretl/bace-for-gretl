@@ -1,0 +1,59 @@
+/*
+   BACE -- package implementing Bayesian Averaging of Classical Estimates for gretl
+   Copyright (C) 2018 Marcin Błażejowski and Jacek Kwiatkowski
+
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU General Public License as published by
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+   GNU General Public License for more details.
+
+   You should have received a copy of the GNU General Public License
+   along with this program. If not, see <http://www.gnu.org/licenses/>.
+*/
+function scalar BACE_jointness_class (scalar x, int measure)
+    # Descriptive bands, not tests of statistical significance.
+    # Ley-Steel bands use the odds LS2 (or the equivalent LS1 probability).
+    scalar low2 = -2
+    scalar low1 = -1
+    scalar high1 = 1
+    scalar high2 = 2
+    if measure == 3
+        # BACE reports log(LS1), not LS1 itself.
+        low2 = -log(1+exp(2))
+        low1 = -log(1+exp(1))
+        high1 = -log(1+exp(-1))
+        high2 = -log(1+exp(-2))
+    elif measure == 7
+        low2 = -0.65
+        low1 = -0.3
+        high1 = 0.3
+        high2 = 0.65
+    elif measure != 1 && measure != 2 && measure != 4
+        return 0
+    endif
+    # Scalar comparisons to nonfinite values are indeterminate in hansl.
+    if !ok(x)
+        matrix value = {x}
+        if sum(value .= -1/0)
+            return -2
+        elif sum(value .= 1/0)
+            return 2
+        endif
+        return 0
+    endif
+    if x <= low2
+        return -2
+    elif x <= low1
+        return -1
+    elif x >= high2
+        return 2
+    elif x >= high1
+        return 1
+    endif
+    return 0
+end function

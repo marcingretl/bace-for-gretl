@@ -1,0 +1,45 @@
+/*
+   BACE -- package implementing Bayesian Averaging of Classical Estimates for gretl
+   Copyright (C) 2018 Marcin Błażejowski and Jacek Kwiatkowski
+
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU General Public License as published by
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+   GNU General Public License for more details.
+
+   You should have received a copy of the GNU General Public License
+   along with this program. If not, see <http://www.gnu.org/licenses/>.
+*/
+function string BACE_plot_basename (void)
+    if $sysinfo.gui_mode || strstr($gnuplot, "gp-executor") != ""
+        return "display"
+    endif
+    # Retain gretl's workdir and timestamp convention, but do not
+    # overwrite an earlier set of scripts from the same second.
+    string root = strftime($now[1], "%Y%m%d%H%M%S")
+    string base = root
+    strings suffixes = defarray("-PIP.plt","-Jointness.plt","-MSD.plt","-CDF.plt","-MPD.plt","-predict.plt","-fitted.plt")
+    string probe
+    scalar i = 0
+    loop while 1
+        scalar used = 0
+        loop j=1..nelem(suffixes)
+            catch probe = readfile($workdir~"/"~base~suffixes[j])
+            if !$error
+                used = 1
+                break
+            endif
+        endloop
+        if !used
+            break
+        endif
+        i += 1
+        base = sprintf("%s-%d",root,i)
+    endloop
+    return base ~ ".plt"
+end function

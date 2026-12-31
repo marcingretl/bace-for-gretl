@@ -159,16 +159,34 @@ samples.
 
 \subsection{Jointness at the boundary}
 
-All seven jointness definitions retain their existing interior formulae
-and scales (including the logarithmic LS1/LS2 and the probability-scale
-MYQ). The new boundary convention distinguishes mathematically
+Version 4.0 retained the historical interior scales, including
+logarithmic LS1/LS2. Version 4.01 corrects the scale of the MYQ
+half-count adjustment: it uses the number of retained states, rather
+than normalized probabilities (Equation~\ref{YqM_jointness}).
+The other six formulae are unchanged by this correction; signed
+infinities are now represented directly rather than by finite sentinels.
+The 4.0 boundary convention distinguishes mathematically
 undefined ratios from signed infinities. In particular, DW1 is not
 zero when the two regressors have positive marginal inclusion
 probabilities but never occur together. Saved result bundles containing
 the original posterior inclusion and joint inclusion probabilities
-can be reprinted with the new implementation without repeating MC$^3$.
+can be reprinted with the new implementation without repeating MC$^3$,
+provided the saved bundle also contains the original replication and
+burn-in counts.
 The change affects the derived jointness measures and their display,
 not model weights, joint inclusion probabilities or posterior moments.
+
+\subsection{Model coverage and reporting}
+
+Version 4.01 also corrects the first crossing of cumulative
+posterior model-mass thresholds and ensures the CDF reaches one.
+The fields \lstinline!models_probs_cdf! and
+\lstinline!models_probs_percents! are affected, while the full
+cumulative probabilities, ranked frequencies and posterior estimates
+are unchanged. Re-estimate with the original seed and options to
+refresh these stored fields. Jointness strength categories and
+plotting scales have been corrected without changing the saved
+joint frequency matrix.
 
 \subsection{Reproducibility checklist}
 

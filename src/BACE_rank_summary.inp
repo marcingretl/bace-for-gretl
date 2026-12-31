@@ -1,0 +1,42 @@
+/*
+   BACE -- package implementing Bayesian Averaging of Classical Estimates for gretl
+   Copyright (C) 2018 Marcin Błażejowski and Jacek Kwiatkowski
+
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU General Public License as published by
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+   GNU General Public License for more details.
+
+   You should have received a copy of the GNU General Public License
+   along with this program. If not, see <http://www.gnu.org/licenses/>.
+*/
+function void BACE_rank_summary (bundle *M)
+    # Cumulative integer counts in descending empirical frequency order.
+    matrix counts = M.models_probs_cum
+    scalar R = rows(counts)
+    scalar n = M.Nrep-M.Nburn
+    scalar step = xmax(1,int(R/100))
+    matrix ix = seq(1,R,step)'
+    if ix[end] != R
+        ix |= R
+    endif
+    M.models_probs_cdf = (counts[ix]/n) ~ ix
+
+    # First rank crossing each threshold, using exact integer comparisons.
+    # Report the union with fixed ranks and the endpoint, once and in order.
+    matrix fixed = {5;25;50;75;100}
+    matrix ranks = R | selifr(fixed,fixed .<= R)
+    matrix thresholds = {50;75;90;95;99}
+    loop i=1..rows(thresholds)
+        scalar pct = thresholds[i]
+        ranks |= sum(100*counts .< pct*n)+1
+    endloop
+    ranks = values(ranks)
+    M.models_probs_percents = ranks ~ (counts[ranks]/n)
+    M.models_probs_cum = counts/n
+end function

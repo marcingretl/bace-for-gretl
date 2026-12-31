@@ -8,6 +8,8 @@ import subprocess
 import sys
 
 TESTS = [
+    ('rank_regression', 'All rank coverage regression checks passed.'),
+    ('options_regression', 'All option validation regression checks passed.'),
     ('parse_regression', 'All parsing regression checks passed.'),
     ('initial_model_regression', 'All initial-model regression checks passed.'),
     ('mc3_regression', 'All MC3 regression checks passed.'),
@@ -51,8 +53,12 @@ def main():
             re.search(r'^x1,x3\s+-inf\s*$', result.stdout, re.M | re.I) and
             re.search(r'^x2,x3\s+\+?inf\s*$', result.stdout, re.M | re.I) and
             all(heading in result.stdout for heading in
-                ('Strong substitutes:', 'Significant substitutes:',
-                 'Significant complements:', 'Strong complements:')))
+                ('Strong substitutes:', 'Moderate substitutes:',
+                 'Moderate complements:', 'Strong complements:')))
+        if test == "jointness_regression":
+            myq = result.stdout.partition("MYQ_REPORT_BEGIN")[2].partition("MYQ_REPORT_END")[0]
+            sign_error = sign_error or not ("Strong complements:" in myq and
+                re.search(r"^x1,x2\s+1(?:\.0+)?\s*$", myq, re.M))
         if result.returncode or marker not in result.stdout or 'chdtrc domain error' in result.stdout or sign_error:
             print(result.stdout, file=sys.stderr)
             print(f'FAIL {test}: status={result.returncode}, expected completion marker: {marker}', file=sys.stderr)

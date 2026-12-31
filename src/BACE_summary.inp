@@ -20,9 +20,9 @@ function void BACE_summary (bundle *M)
        We summarise some BACE results and deleting redundant items from the returned bundle.
     */
     BACE_print_status("Summarizing")
-    scalar tmps, factor, k
+    scalar k
     strings title
-    matrix percents1, percents2, tmpm
+    matrix tmpm
     scalar NORM = M.Nrep - M.Nburn
     series Y = M.Y
     scalar yvals = M.model_type == "mlogit" ? nelem(M.yvals)-1 : 1
@@ -95,55 +95,8 @@ function void BACE_summary (bundle *M)
     endif
     cnameset(M.mod_sizes, title)
 
-    # Models size CDF
-    M.models_probs_cum = M.models_probs_cum / NORM
-    if M.post_n_models_accepted < 100
-        factor = 1
-    else
-        factor = int(M.post_n_models_accepted/100)
-    endif
-    M.models_probs_cdf = seq(1, M.post_n_models_accepted, factor)'
-    M.models_probs_cdf = M.models_probs_cum[M.models_probs_cdf] ~ M.models_probs_cdf
-
-    # Best 100 models
-    percents1 = { 5; 25; 50; 75; 100 }
-    percents1 = selifr(percents1, percents1 .< M.post_n_models_accepted)
-    percents1 = percents1 ~ zeros(nelem(percents1))
-    if rows(percents1) > 0
-        loop i=1..rows(percents1)
-            percents1[i,2] = M.models_probs_cum[percents1[i,1]]
-        endloop
-        percents1 = selifr(percents1, percents1[,2] .> 0)
-    endif
-
-    # We look for certain percentiles
-    percents2 = { 50; 75; 90; 95; 99 }
-    if nelem(percents1) > 0
-        percents2 = selifr(percents2, percents2 .> percents1[end,end])
-        tmps = percents1[rows(percents1),1]
-    else
-        tmps = 1
-    endif
-    percents2 = zeros(nelem(percents2)) ~ percents2
-    nr = 1
-    loop i=tmps..M.post_n_models_accepted-1
-        if 100*M.models_probs_cum[i] >= percents2[nr,2]
-            percents2[nr,1] = i
-            percents2[nr++,2] = M.models_probs_cum[i]
-        endif
-        if nr == rows(percents2)+1 || nr > M.post_n_models_accepted
-            break
-        endif
-    endloop
-    percents2 = selifr(percents2, percents2[,1] .> 0)
-    M.models_probs_percents = percents2 | { M.post_n_models_accepted , 1 }
-    if nelem(percents1) > 0
-        tmps = sum(contains(percents2[,1], percents1[,1]))
-        if tmps > 0
-            M.models_probs_percents = M.models_probs_percents[tmps+1:end,]
-        endif
-        M.models_probs_percents = percents1 | M.models_probs_percents
-    endif
+    # Cumulative posterior mass of distinct models.
+    BACE_rank_summary(&M)
 
     # Label the already-finalized coefficient moments.
     title = defarray("PIP", "Mean", "Std.Dev.", "Cond.Mean", "Cond.Std.Dev.")

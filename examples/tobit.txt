@@ -1,10 +1,10 @@
 gretl version 2026e-git
 Copyright Ramu Ramanathan, Allin Cottrell and Riccardo "Jack" Lucchetti
 This is free software with ABSOLUTELY NO WARRANTY
-Current session: 2026-12-27 07:26
+Current session: 2026-12-31 09:00
 ? run tobit.inp
- /tmp/bace-release-1t_kitsc/tobit/tobit.inp
-BACE 4.0-svn, 2026-12-27 (Marcin Błażejowski, Jacek Kwiatkowski)
+ /tmp/bace-release-0myv4767/tobit/tobit.inp
+BACE 4.01, 2026-12-31 (Marcin Błażejowski, Jacek Kwiatkowski)
 
 BACE setup:           done!
 MC3 setup:            done!
@@ -141,6 +141,6 @@ Model 4: HBIC: 2106,876767, posterior probability: 0,007000
 ----------------------------------
 
 
-Total execution time: 0,07 sec.
+Total execution time: 0,06 sec.
 BACE_RELEASE_RESULT|Tobit|10000|4|0.999962|0.999962|3.206667|0.455290
 BACE_RELEASE_COMPLETE

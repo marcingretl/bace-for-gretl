@@ -131,9 +131,9 @@ function bundle BACE (list Y "Dependent variable(s)",
         set force_decpoint off
         if MODEL["verbosity"]
             BACE_Print(&MODEL)
-            if MODEL["do_plot"]
-                BACE_Plot(&MODEL)
-            endif
+        endif
+        if MODEL["do_plot"]
+            BACE_Plot(&MODEL)
         endif
     endif
 

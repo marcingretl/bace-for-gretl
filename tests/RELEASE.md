@@ -1,4 +1,4 @@
-# BACE 4.0 release verification
+# BACE 4.01 release verification
 
 This is a release checklist, not a declaration that all checks have
 already passed. Use the actual supported gretl (minimum 2026a) and
@@ -10,7 +10,19 @@ gnuplot. The reference runner uses one OMP and OpenBLAS thread.
    and CHANGELOG. If the actual release date changes, adjust the spec
    and changelog together before rebuilding the GFN.
 2. Run make test GRETLCLI="$(command -v gretlcli)".
+   For comparison with the MYQ-corrected BACE 4.01 source tree
+   (before the stabilization patch):
+   python3 tests/compare_stabilization.py --baseline /path/to/4.01-myq/trunk --gretl "$(command -v gretlcli)" --full
+   python3 tests/plot_stabilization.py --gretl "$(command -v gretlcli)"
+   The comparison verifies the exact estimation bundles except the two
+   coverage matrices, which are checked by an independent count oracle.
+   Both use a version-query-only gnuplot stub for .plt output;
+   neither certifies rendered PNGs. The historical compare_myq.py
+   compares the pre-stabilization 4.01 source with 4.0 only.
 3. Run make release-examples GRETLCLI="$(command -v gretlcli)".
+   The source patch intentionally excludes binary and simulation artifacts:
+   this step refreshes the reference logs, generated TeX, PNGs and
+   release_examples.json after the new GFN is built.
    Allow the full 3M FLS, 1M inflation and 500k UK M1 runs to complete.
    On failure inspect *.failed.log; do not publish partial outputs.
 4. Run make GRETLCLI="$(command -v gretlcli)" (regenerates PDF/GFN/ZIP).
@@ -31,7 +43,7 @@ Install the fresh local BACE.zip in a test gretl user profile; avoid
 accidentally testing a previous installed version. Open the NELS example
 data and invoke BACE from the local function-package menu.
 
-- Verify the banner shows BACE 4.0; the GUI offers fast/lean, all five
+- Verify the banner shows BACE 4.01; the GUI offers fast/lean, all five
   BIC choices (including IBIC_LEGACY), the seven jointness variants
   and their None switch; lean and HBIC are defaults.
 - Run ordered probit with MYQ enabled. Check printed settings, MC3

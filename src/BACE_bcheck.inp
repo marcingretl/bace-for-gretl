@@ -81,18 +81,31 @@ function string BACE_bcheck (bundle UserOpts,
                 return err
             endif
         elif typestr(typeof(UserOpts[arg_name])) == "scalar" && arg_name == "model_type"
-            if UserOpts[arg_name] <= nelem(ModelTypes)
-                UserOpts[arg_name] = ModelTypes[UserOpts[arg_name]]
-            else
-                err = sprintf("Model type value (model_type=%d) is out of bounds (must be <= %d)", UserOpts[arg_name], nelem(ModelTypes))
-                return err
+            scalar mt = UserOpts[arg_name]
+            if !ok(mt) || mt < 1 || mt > nelem(ModelTypes) || mt != round(mt)
+                return "model_type must be an integer in [1,7] or a valid string"
             endif
+            UserOpts[arg_name] = ModelTypes[mt]
             #endif
         elif typeof(UserOpts[arg_name]) && !nelem(instrings(defarray("scalar", "string"), typestr(typeof(UserOpts[arg_name]))))
             err = sprintf("'%s' should either scalar or string, is %s", arg_name , typestr(inbundle(UserOpts, arg_name)))
             return err
         endif
     endloop
+
+    # Validate scalar inputs before using them to derive defaults.
+    strings finite_keys = Integers + Booleans + defarray("alpha","gamma","a","binary_threshold")
+    loop foreach key finite_keys
+        if inbundle(UserOpts,"$key")
+            if typeof(UserOpts["$key"]) != 1
+                return sprintf("Argument %s must be a scalar","$key")
+            endif
+            if !ok(UserOpts["$key"])
+                return sprintf("Argument %s must be finite","$key")
+            endif
+        endif
+    endloop
+    # low/high may explicitly be NA for censoring; psi has a separate check.
 
     # we set the default Nrep conditional on k
     if k <= 15
@@ -206,14 +219,15 @@ function string BACE_bcheck (bundle UserOpts,
             err += sprintf("\t%s\n", getkeys(Options)[i])
         endloop
         err += sprintf(" Look at the PDF documentation for expected types of arguments.")
+        return err
     endif
 
     # we check integers
     loop i=1..nelem(Integers)
         arg_name = Integers[i]
         arg_val = Options[arg_name]
-        if arg_val != int(arg_val)
-            err += sprintf("Argument %s must be an integer", arg_name)
+        if !ok(arg_val) || abs(arg_val) > 2147483647 || arg_val != round(arg_val)
+            return sprintf("Argument %s must be a representable integer", arg_name)
         endif
     endloop
 
@@ -221,14 +235,18 @@ function string BACE_bcheck (bundle UserOpts,
     loop i=1..nelem(Booleans)
         arg_name = Booleans[i]
         arg_val = Options[arg_name]
-        if arg_val != int(arg_val) || arg_val < 0 || arg_val > 1
-            err += sprintf("Argument %s must be a bool", arg_name)
+        if !ok(arg_val) || abs(arg_val) > 2147483647 || arg_val != round(arg_val) || arg_val < 0 || arg_val > 1
+            return sprintf("Argument %s must be a bool", arg_name)
         endif
     endloop
 
     # we check model type
-    if inbundle(UserOpts, "model_type") && strlen(UserOpts["model_type"]) && !nelem(instrings(ModelTypes, UserOpts["model_type"]))
+    if inbundle(UserOpts, "model_type") && !nelem(instrings(ModelTypes, UserOpts["model_type"]))
         err += sprintf("Unknown model type: '%s'", UserOpts["model_type"])
+    endif
+
+    if (Options.model_prior == 1 || Options.model_prior == 2) && !ok(Options.avg_model_size)
+        return "Average model size must be finite"
     endif
 
     # we check arguments for valid values
@@ -244,10 +262,14 @@ function string BACE_bcheck (bundle UserOpts,
         err += "Jointess type (do_joint) takes the integer values in the range [1; 7]"
     elif Options.Npredict < 0
         err += "Number of out-of-sample forecasts (Npredict) takes the integer values"
-    elif Options.Npredict >= round($nobs/2)
-        printf("Number of out-of-sample forecasts is more than 50%s of sample length.\n", "%")
+    elif Options.Npredict >= $nobs
+        err += "Npredict must be smaller than the available sample"
     elif Options.Nrep < 1
         err += "Total number of replications (Nrep) must be positive"
+    elif Options.Nrep > 715827882
+        err += "Nrep exceeds the current loop_maxiter limit (3*Nrep)"
+    elif Options.Nrank < 1
+        err += "Nrank must be positive"
     elif Options.burn < 0 || Options.burn > 99
         err += "Percentage of burn-in draws (do_burn) takes the integer values in the range [0; 99]"
     elif round(Options.burn/100*Options.Nrep) >= Options.Nrep
@@ -268,6 +290,10 @@ function string BACE_bcheck (bundle UserOpts,
         err += sprintf("You may not mix %s model prior with Prior Inclusion Probabilities (psi)", ModelPriorTypes[Options.model_prior+1])
     elif Options.a <= 0
         err += "Hyperparameter 'a' must be greater than zero"
+    endif
+
+    if !strlen(err) && Options.Npredict >= round($nobs/2)
+        printf("Number of out-of-sample forecasts is at least 50%s of sample length.\n", "%")
     endif
 
     # we save options in M

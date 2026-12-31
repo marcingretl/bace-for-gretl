@@ -25,13 +25,31 @@ function matrix BACE_jointness_measure (const bundle M)
    Returns: matrix with computed jointness measure
     */
     matrix var_prob
-    scalar loghuge = 999 # signed proxy for infinity in tables and heatmaps
     if M.with_const == 1
         var_prob = M.Post_Results[2:,1]
     else
         var_prob = M.Post_Results[,1]
     endif
     matrix jointness_measure = zeros(rows(M.jointness_m), cols(M.jointness_m))
+
+    # MYQ alone is not invariant to the scale of the contingency table.
+    # BACE_summary stores frequencies divided by the number of retained
+    # states (including rejected/self transitions), not accepted moves.
+    scalar retained = NA
+    if M.do_joint == 7
+        if !inbundle(M,"Nrep") || !inbundle(M,"Nburn")
+            funcerr "BACE: MYQ requires the retained draw count (Nrep-Nburn)"
+        endif
+        retained = M.Nrep-M.Nburn
+        if !ok(M.Nrep) || !ok(M.Nburn) || M.Nrep != round(M.Nrep) || M.Nburn != round(M.Nburn) || M.Nburn < 0 || !ok(retained) || retained < 1
+            funcerr "BACE: invalid retained draw count for MYQ"
+        endif
+        if inbundle(M,"mc3_retained_draws")
+            if !ok(M.mc3_retained_draws) || M.mc3_retained_draws != retained
+                funcerr "BACE: inconsistent retained draw count for MYQ"
+            endif
+        endif
+    endif
 
     loop i=1..M.k
         loop j=i+1..M.k
@@ -43,7 +61,26 @@ function matrix BACE_jointness_measure (const bundle M)
             # Reconstruct the cells from separately normalized frequencies.
             # Remove cancellation noise at a zero cell (within a few ulps).
             # A materially inconsistent or missing table is not meaningful.
-            if sum(ok({a,b,c,d})) == 4 && min({a,b,c,d}) >= -1.0e-15
+            if M.do_joint == 7
+                # Recover integer joint and marginal counts independently
+                # before taking differences. A tolerance in count units
+                # allows for floating-point normalization, not fractional
+                # counts or inconsistent contingency tables.
+                scalar aj = retained*a
+                scalar pi = retained*var_prob[i]
+                scalar pj = retained*var_prob[j]
+                if sum(ok({aj,pi,pj})) == 3
+                    a = round(aj)
+                    b = round(pi)-a
+                    c = round(pj)-a
+                    d = retained-a-b-c
+                    if max(abs({aj-a,pi-round(pi),pj-round(pj)})) <= 1e-5 && min({a,b,c,d}) >= 0
+                        # Expanded count-scale formula (the denominator
+                        # includes the historical subtraction of 1/2).
+                        val = (a*d-b*c+0.5*(a+d-b-c))/(a*d+b*c+0.5*retained)
+                    endif
+                endif
+            elif sum(ok({a,b,c,d})) == 4 && min({a,b,c,d}) >= -1.0e-15
                 if abs(b) <= 1.0e-15
                     b = 0
                 endif
@@ -82,24 +119,22 @@ function matrix BACE_jointness_measure (const bundle M)
                             if num > 0 && den > 0
                                 val = scale*log(num/den)
                             elif num > 0 && den == 0
-                                val = loghuge
+                                val = 1/0
                             elif num == 0 && den > 0
-                                val = -loghuge
+                                val = -1/0
                             endif
                         endif
                     elif M.do_joint == 6 # Yule's Q
                         if a*d+b*c > 0
                             val = (a*d-b*c)/(a*d+b*c)
                         endif
-                    elif M.do_joint == 7 # Modified Yule's Q
-                        val = ((a+0.5)*(d+0.5)-(b+0.5)*(c+0.5)) / ((a+0.5)*(d+0.5)+(b+0.5)*(c+0.5)-0.5)
                     endif
                 endif
             endif
             jointness_measure[i,j] = val
+            jointness_measure[j,i] = val
         endloop
     endloop
-    jointness_measure = jointness_measure + upper(jointness_measure)'
     jointness_measure[diag] = NA
 
     cnameset(jointness_measure, cnameget(M.jointness_m))

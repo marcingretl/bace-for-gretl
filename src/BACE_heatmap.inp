@@ -22,9 +22,10 @@ function void BACE_heatmap (const bundle M,
        M - BACE result bundle, MODE - string indicating image mode {"inclusions", "jointness"}
        basename	- basename for gnuplot output specification
     */
-    scalar height, width, minval, maxval, error
-    string grid, title, xlabel, ylabel, xtics, ytics, colorbox, palette, rotate, output, insert
+    scalar height, width, error
+    string grid, title, xlabel, ylabel, xtics, ytics, colorbox, palette, rotate, output, insert, cbrange
     matrix m
+    scalar nrows, ncols
     strings all_names_sp_m
 
     # If we have model with const we ommit the first element
@@ -48,6 +49,7 @@ function void BACE_heatmap (const bundle M,
         endloop
         m = mreverse(m')
         palette = "0 'white', 1 'dark-green'"
+        cbrange = "set cbrange [0:1]"
         insert = "-PIP"
     else
         title = sprintf("Jointness Based on %s", M.jointess_measure_names[M.do_joint])
@@ -56,22 +58,26 @@ function void BACE_heatmap (const bundle M,
         height = xmin(xmax(int(M.k/41*1024), 640), 900)
         width = xmin(xmax(int(M.k/41*1024), 900), 1024)
         m = BACE_jointness_measure(M)
-        m[diag] = 0
-        minval = minc(minr(misszero(m)))
-        maxval = maxc(maxr(misszero(m)))
-        m[diag] = NA # or set to zero?
-        m = mreverse(m)
-        if minval == 0 && maxval == 0
-            palette = "-1 'blue', 0 'white', 1 'red'"
-        elif maxval == 0
-            palette = sprintf("%s 'blue', 0 'white'", strsub(sprintf("%f", minval), ",", "."))
-        elif minval == 0
-            palette = sprintf("0 'white', %s 'red'", strsub(sprintf("%f", maxval), ",", "."))
-        else
-            palette = sprintf("%s 'blue', 0 'white', %s 'red'", strsub(sprintf("%f", minval), ",", "."), strsub(sprintf("%f", maxval), ",", "."))
+        bundle scale = BACE_jointness_plot_scale(m,M.do_joint)
+        if scale.defined == 0
+            printf "%s: no defined pairs to plot.\n", title
+            return
         endif
+        m = mreverse(scale.grid)
+        string bound = strsub(sprintf("%.17g",scale.upper), ",", ".")
+        palette = sprintf("-%s 'blue', 0 'white', %s 'red'",bound,bound)
+        cbrange = sprintf("set cbrange [-%s:%s]",bound,bound)
         rotate = "set xtics rotate by 45 right"
         insert = "-Jointness"
+    endif
+
+    nrows = rows(m)
+    ncols = cols(m)
+    if nrows == 1
+        m |= NA*ones(1,ncols)
+    endif
+    if ncols == 1
+        m ~= NA*ones(rows(m),1)
     endif
 
     # We set tics
@@ -105,22 +111,19 @@ function void BACE_heatmap (const bundle M,
         endloop
     endif
 
-    # We need to cast given matrix to its string representation
+    # All cells including padding must preserve missingness.
     if nelem(cnameget(m))
-        # mask column names, if present
         grid = "#"
     endif
+    set force_decpoint on
     if MODE == "inclusions"
-        # @m will be integer-valued
-        grid ~= sprintf("%2d", m)
+        grid ~= sprintf("%2.0f",m)
     else
-        # @m will be real-valued
-        set force_decpoint on
-        # Keep undefined jointness distinct from a genuinely zero measure.
-        # The plot declares nan as a missing value.
-        grid ~= sprintf("%8.4f", m)
-        set force_decpoint off
+        grid ~= sprintf("%8.4f",m)
     endif
+    string xrange = strsub(sprintf("set xrange [-0.5:%.1f]",ncols-0.5),",",".")
+    string yrange = strsub(sprintf("set yrange [-0.5:%.1f]",nrows-0.5),",",".")
+    set force_decpoint off
 
     # Construct the string for the plot --output option
     output = BACE_get_plot_outname(basename, insert)    
@@ -136,6 +139,9 @@ function void BACE_heatmap (const bundle M,
         literal set mx2tics 2
         literal set my2tics 2
         printf "set palette defined (%s)", palette
+        printf "%s", cbrange
+        printf "%s", xrange
+        printf "%s", yrange
         printf "set title \"%s\"", title
         printf "set xlabel \"%s\"", xlabel
         printf "set ylabel \"%s\"", ylabel
@@ -143,7 +149,6 @@ function void BACE_heatmap (const bundle M,
         printf "set ytics %s", ytics
         printf "%s", colorbox
         printf "%s", rotate
-        literal set autoscale fix
         literal set link x
         literal set link y
         literal set grid front mx2tics my2tics lw 2 lt -1 lc rgb 'white'

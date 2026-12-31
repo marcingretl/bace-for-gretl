@@ -1,10 +1,10 @@
 gretl version 2026e-git
 Copyright Ramu Ramanathan, Allin Cottrell and Riccardo "Jack" Lucchetti
 This is free software with ABSOLUTELY NO WARRANTY
-Current session: 2026-12-27 07:26
+Current session: 2026-12-31 09:00
 ? run logit.inp
- /tmp/bace-release-1t_kitsc/logit/logit.inp
-BACE 4.0-svn, 2026-12-27 (Marcin Błażejowski, Jacek Kwiatkowski)
+ /tmp/bace-release-0myv4767/logit/logit.inp
+BACE 4.01, 2026-12-31 (Marcin Błażejowski, Jacek Kwiatkowski)
 
 BACE setup:           done!
 MC3 setup:            done!
@@ -107,10 +107,11 @@ Drace_3*        0,487444      -0,072394       0,072394
 Posterior probability of models:
 Best 5	 models account for 0,1723 of mass
 Best 25	 models account for 0,4401 of mass
+Best 34	 models account for 0,5016 of mass
 Best 50	 models account for 0,5934 of mass
-Best 75	 models account for 0,6937 of mass
+Best 75 models account for 0,6937 of mass
+Best 97 models account for 0,7521 of mass
 Best 100 models account for 0,7591 of mass
-Best 101 models account for 0,7614 of mass
 Best 189 models account for 0,9009 of mass
 Best 251 models account for 0,9504 of mass
 Best 352 models account for 0,9900 of mass
@@ -153,15 +154,28 @@ Drace_3        0,097111       0,370000       0,347111       0,000000       0,394
 
 Jointness statistics (Modified Yule's Q Measure (MYQ)):
                     age            lwt        Drace_2        Drace_3          smoke            ptl             ht             ui            ftv
-    age             nan      -0,368699      -0,200700      -0,079018      -0,171905       0,064849      -0,322520      -0,069143       0,323367
-    lwt       -0,368699            nan       0,261408      -0,129369       0,133648      -0,094846       0,565695       0,031271      -0,357731
-Drace_2       -0,200700       0,261408            nan       0,220118       0,225536      -0,068527       0,139599       0,025219      -0,100873
-Drace_3       -0,079018      -0,129369       0,220118            nan       0,366005      -0,093269      -0,098017      -0,023532       0,057834
-  smoke       -0,171905       0,133648       0,225536       0,366005            nan      -0,140415       0,139269      -0,011001      -0,135101
-    ptl        0,064849      -0,094846      -0,068527      -0,093269      -0,140415            nan      -0,047273      -0,277827      -0,051063
-     ht       -0,322520       0,565695       0,139599      -0,098017       0,139269      -0,047273            nan       0,078438      -0,413846
-     ui       -0,069143       0,031271       0,025219      -0,023532      -0,011001      -0,277827       0,078438            nan      -0,066898
-    ftv        0,323367      -0,357731      -0,100873       0,057834      -0,135101      -0,051063      -0,413846      -0,066898            nan
+    age             nan      -0,247076      -0,213477      -0,196406      -0,081727       0,195540      -0,059597      -0,076730       0,032861
+    lwt       -0,247076            nan       0,337340      -0,281323      -0,075533      -0,303729       0,630575      -0,021840       0,041634
+Drace_2       -0,213477       0,337340            nan       0,381418       0,305624      -0,137468       0,024290       0,019068       0,096370
+Drace_3       -0,196406      -0,281323       0,381418            nan       0,620234      -0,153275      -0,215746      -0,036841       0,115726
+  smoke       -0,081727      -0,075533       0,305624       0,620234            nan      -0,274848      -0,089915      -0,053806       0,121003
+    ptl        0,195540      -0,303729      -0,137468      -0,153275      -0,274848            nan      -0,202362      -0,452275      -0,052285
+     ht       -0,059597       0,630575       0,024290      -0,215746      -0,089915      -0,202362            nan       0,093430      -0,116337
+     ui       -0,076730      -0,021840       0,019068      -0,036841      -0,053806      -0,452275       0,093430            nan      -0,062277
+    ftv        0,032861       0,041634       0,096370       0,115726       0,121003      -0,052285      -0,116337      -0,062277            nan
+
+Moderate substitutes:
+ ptl,ui     -0,45227 
+lwt,ptl     -0,30373 
+
+
+Moderate complements:
+  Drace_2,smoke      0,30562 
+    lwt,Drace_2      0,33734 
+Drace_2,Drace_3      0,38142 
+  Drace_3,smoke      0,62023 
+         lwt,ht      0,63058 
+
 
 
 Best specifications (MLE estimates for logit model):
@@ -334,10 +348,11 @@ Drace_3*        0,487444      -0,072394       0,072394
 Posterior probability of models:
 Best 5	 models account for 0,1723 of mass
 Best 25	 models account for 0,4401 of mass
+Best 34	 models account for 0,5016 of mass
 Best 50	 models account for 0,5934 of mass
-Best 75	 models account for 0,6937 of mass
+Best 75 models account for 0,6937 of mass
+Best 97 models account for 0,7521 of mass
 Best 100 models account for 0,7591 of mass
-Best 101 models account for 0,7614 of mass
 Best 189 models account for 0,9009 of mass
 Best 251 models account for 0,9504 of mass
 Best 352 models account for 0,9900 of mass
@@ -575,9 +590,9 @@ Posterior probability of models:
 Best 5	 models account for 0,1530 of mass
 Best 25	 models account for 0,5000 of mass
 Best 50	 models account for 0,7027 of mass
-Best 75	 models account for 0,8002 of mass
+Best 60	 models account for 0,7503 of mass
+Best 75 models account for 0,8002 of mass
 Best 100 models account for 0,8603 of mass
-Best 101 models account for 0,8623 of mass
 Best 125 models account for 0,9011 of mass
 Best 176 models account for 0,9506 of mass
 Best 262 models account for 0,9901 of mass
@@ -620,15 +635,31 @@ Drace_3        0,019889       0,168000       0,182667       0,000000       0,287
 
 Jointness statistics (Modified Yule's Q Measure (MYQ)):
                     age            lwt        Drace_2        Drace_3          smoke            ptl             ht             ui            ftv
-    age             nan      -0,110860       0,203772       0,247766      -0,162541      -0,160428      -0,643375      -0,581455      -0,211140
-    lwt       -0,110860            nan       0,179499      -0,129391      -0,108572      -0,058865       0,233218       0,023794      -0,013082
-Drace_2        0,203772       0,179499            nan       0,349696       0,071078      -0,147125      -0,198702      -0,157964      -0,038700
-Drace_3        0,247766      -0,129391       0,349696            nan       0,331552      -0,172829      -0,248938      -0,178001       0,004405
-  smoke       -0,162541      -0,108572       0,071078       0,331552            nan      -0,170702       0,089600       0,126110       0,113154
-    ptl       -0,160428      -0,058865      -0,147125      -0,172829      -0,170702            nan       0,140547      -0,044201      -0,024205
-     ht       -0,643375       0,233218      -0,198702      -0,248938       0,089600       0,140547            nan       0,510454       0,125965
-     ui       -0,581455       0,023794      -0,157964      -0,178001       0,126110      -0,044201       0,510454            nan       0,148015
-    ftv       -0,211140      -0,013082      -0,038700       0,004405       0,113154      -0,024205       0,125965       0,148015            nan
+    age             nan      -0,290735      -0,346418       0,000798      -0,017473       0,256878       0,255525      -0,244552      -0,049278
+    lwt       -0,290735            nan       0,350638      -0,197150      -0,206671      -0,128534       0,581897      -0,055036      -0,049989
+Drace_2       -0,346418       0,350638            nan       0,495723       0,215270      -0,169363       0,009853       0,027878       0,036623
+Drace_3        0,000798      -0,197150       0,495723            nan       0,657402      -0,215597      -0,173380      -0,029475       0,118320
+  smoke       -0,017473      -0,206671       0,215270       0,657402            nan      -0,365516      -0,146466       0,049391       0,135615
+    ptl        0,256878      -0,128534      -0,169363      -0,215597      -0,365516            nan      -0,066501      -0,507055      -0,128139
+     ht        0,255525       0,581897       0,009853      -0,173380      -0,146466      -0,066501            nan       0,262484      -0,149597
+     ui       -0,244552      -0,055036       0,027878      -0,029475       0,049391      -0,507055       0,262484            nan       0,028057
+    ftv       -0,049278      -0,049989       0,036623       0,118320       0,135615      -0,128139      -0,149597       0,028057            nan
+
+Moderate substitutes:
+     ptl,ui     -0,50705 
+  smoke,ptl     -0,36552 
+age,Drace_2     -0,34642 
+
+
+Moderate complements:
+    lwt,Drace_2      0,35064 
+Drace_2,Drace_3      0,49572 
+         lwt,ht      0,58190 
+
+
+Strong complements:
+Drace_3,smoke      0,65740 
+
 
 
 Best specifications (MLE estimates for logit model):
@@ -705,10 +736,10 @@ Total execution time: 0,18 sec.
 
 BACE_RELEASE_RESULT|Binary logit (none)|10000|420|0.973718|0.999267|4.853111|1.335158
 BACE_RELEASE_RESULT|Binary logit (custom)|10000|331|0.974010|0.683801|4.836556|1.339344
-wrote /tmp/bace-release-1t_kitsc/logit/logit_custom-PIP.png
-wrote /tmp/bace-release-1t_kitsc/logit/logit_custom-Jointness.png
-wrote /tmp/bace-release-1t_kitsc/logit/logit_custom-MSD.png
-wrote /tmp/bace-release-1t_kitsc/logit/logit_custom-CDF.png
-wrote /tmp/bace-release-1t_kitsc/logit/logit_custom-MPD.png
-wrote /tmp/bace-release-1t_kitsc/logit/logit_custom-fitted.png
+wrote /tmp/bace-release-0myv4767/logit/logit_custom-PIP.png
+wrote /tmp/bace-release-0myv4767/logit/logit_custom-Jointness.png
+wrote /tmp/bace-release-0myv4767/logit/logit_custom-MSD.png
+wrote /tmp/bace-release-0myv4767/logit/logit_custom-CDF.png
+wrote /tmp/bace-release-0myv4767/logit/logit_custom-MPD.png
+wrote /tmp/bace-release-0myv4767/logit/logit_custom-fitted.png
 BACE_RELEASE_COMPLETE

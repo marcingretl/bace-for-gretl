@@ -1,10 +1,10 @@
 gretl version 2026e-git
 Copyright Ramu Ramanathan, Allin Cottrell and Riccardo "Jack" Lucchetti
 This is free software with ABSOLUTELY NO WARRANTY
-Current session: 2026-12-27 07:26
+Current session: 2026-12-31 09:00
 ? run interval.inp
- /tmp/bace-release-1t_kitsc/interval/interval.inp
-BACE 4.0-svn, 2026-12-27 (Marcin Błażejowski, Jacek Kwiatkowski)
+ /tmp/bace-release-0myv4767/interval/interval.inp
+BACE 4.01, 2026-12-31 (Marcin Błażejowski, Jacek Kwiatkowski)
 
 BACE setup:           done!
 MC3 setup:            done!
@@ -77,8 +77,8 @@ female        0,372778      -2,606047       4,184711      -6,990887       4,0401
 ----------------------------------
 
 Posterior probability of models:
+Best 3	 models account for 0,5921 of mass
 Best 5	 models account for 0,7614 of mass
-Best 6	 models account for 0,8252 of mass
 Best 8	 models account for 0,9182 of mass
 Best 10	 models account for 0,9757 of mass
 Best 12 models account for 0,9993 of mass

@@ -392,7 +392,7 @@ in the literature. In \pkg{BACE} we have:
 			\end{split}
 			\label{Yq_jointness}
 		\end{align}
-	\item The last  measure and also the default one,
+	\item The last measure,
 		modified Yule's Q:
 		\begin{equation}		
 			J_{\mathit{MYQ}} = \frac
@@ -404,20 +404,47 @@ in the literature. In \pkg{BACE} we have:
 		\end{equation}
 \end{itemize}
 
-In the implementation, the cells are posterior inclusion probabilities
-($N=1$), not the number of MC$^3$ draws. In particular, the half-unit
-terms in the modified Yule's Q formula are applied on this probability
-scale, as in previous BACE versions. For LS1 and LS2 the package reports
+The returned bundle stores marginal and joint inclusion probabilities,
+normalized by the number $N$ of retained MC$^3$ states (all iterations
+after burn-in, including repeated states). Starting with version 4.01,
+MYQ reconstructs integer contingency-table counts from these frequencies:
+$a=\operatorname{round}(Np_{11})$,
+$b=\operatorname{round}(N\Prob(A\mid y))-a$,
+$c=\operatorname{round}(N\Prob(B\mid y))-a$, and $d=N-a-b-c$.
+The half-unit correction is applied to counts, not probabilities,
+as in Equation~\ref{YqM_jointness}. An equivalent expression is
+\[
+ J_{\mathit{MYQ}} =
+ \frac{ad-bc+\tfrac12(a+d-b-c)}{ad+bc+N/2},
+ \qquad N>0.
+\]
+This form avoids subtracting nearly equal pseudo-count products.
+Inconsistent or noninteger reconstructed counts are reported as
+missing (apart from rounding noise). Unlike the other six measures,
+MYQ is not invariant to changing the scale of the contingency table.
+Versions through 4.0 incorrectly applied the correction on the
+probability scale. For LS1 and LS2 the package reports
 the natural logarithms of the ratios in Equations~\ref{LS_jointness1}
 and~\ref{LS_jointness2}, preserving the historical BACE scale.
 A zero numerator with a positive denominator in a logarithmic
 measure gives $-\infty$; a positive numerator and zero denominator
 gives $+\infty$. Undefined ratios ($0/0$), including an undefined
 Strachan measure for a regressor with zero inclusion probability,
-are reported as missing. For the unbounded measures the internal
-plotting proxies are $-999$ and $999$; the list of strongly related
-pairs prints their signed infinities. Missing cells in a jointness
-heatmap are not mapped to zero.
+are reported as missing. The package returns actual signed infinities
+in the derived jointness matrix. In heatmaps only, infinite values
+are clipped to the corresponding signed finite plotting bound;
+missing cells are not mapped to zero. YQ and MYQ use the fixed range
+$[-1,1]$; the logarithmic measures use symmetric finite bounds
+with a minimum absolute bound of 2. A logarithmic LS1 heatmap thus
+represents the signed log ratio, not the strength classification.
+
+The pair report uses moderate and strong descriptive bands, not
+tests of statistical significance. DW1, DW2 and log LS2 have bands
+at $\pm1$ and $\pm2$. For log LS1 the corresponding thresholds are
+$\log\{1/[1+\exp(-z)]\}$ for $z=-2,-1,1,2$.
+For MYQ the thresholds are $-0.65,-0.3,0.3,0.65$.
+YQ and the Strachan measure are reported without strength categories.
+
 
 Information on the properties of these listed measures
 and their interpretations can be found in the publication

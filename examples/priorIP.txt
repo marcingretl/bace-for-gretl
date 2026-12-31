@@ -1,9 +1,9 @@
 gretl version 2026e-git
 Copyright Ramu Ramanathan, Allin Cottrell and Riccardo "Jack" Lucchetti
 This is free software with ABSOLUTELY NO WARRANTY
-Current session: 2026-12-27 07:26
+Current session: 2026-12-31 09:00
 ? run priorIP.inp
- /tmp/bace-release-1t_kitsc/priorIP/priorIP.inp
+ /tmp/bace-release-0myv4767/priorIP/priorIP.inp
 #######################################################
 #   https://sourceforge.net/projects/bace-for-gretl/   #
 #######################################################
@@ -16,7 +16,7 @@ observations range: 1 to 25
 Listing 5 variables:
   0) const      1) valadd     2) capital    3) labor      4) nfirm    
 
-BACE 4.0-svn, 2026-12-27 (Marcin Błażejowski, Jacek Kwiatkowski)
+BACE 4.01, 2026-12-31 (Marcin Błażejowski, Jacek Kwiatkowski)
 
 BACE setup:           done!
 MC3 setup:            done!
@@ -86,9 +86,7 @@ capital        0,500000       0,997222
 Posterior probability of models:
 Best 1	 models account for 0,6541 of mass
 Best 2	 models account for 0,9964 of mass
-Best 3	 models account for 0,9987 of mass
-Best 4	 models account for 0,9994 of mass
-Best 5 models account for 1,0000 of mass
+Best 5	 models account for 1,0000 of mass
 
 Best models ranking:
 Model 1:	0,654111
@@ -110,9 +108,21 @@ capital        0,000000       0,996444       0,654889
 
 Jointness statistics (Modified Yule's Q Measure (MYQ)):
                 capital          labor          nfirm
-capital             nan       0,992880       0,309399
-  labor        0,992880            nan       0,311967
-  nfirm        0,309399       0,311967            nan
+capital             nan       0,918289      -0,321697
+  labor        0,918289            nan      -0,773696
+  nfirm       -0,321697      -0,773696            nan
+
+Strong substitutes:
+labor,nfirm     -0,77370 
+
+
+Moderate substitutes:
+capital,nfirm     -0,32170 
+
+
+Strong complements:
+capital,labor      0,91829 
+
 
 
 Best specifications (MLE estimates for linear model):

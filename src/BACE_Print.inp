@@ -379,38 +379,40 @@ function void BACE_Print (bundle *MODEL)
         scalar pair = 0
         loop i=1..M.k
             loop j=i+1..M.k
-                if !isnan(jointess_measure[i,j]) && abs(jointess_measure[i,j]) > 1
+                scalar cls = BACE_jointness_class(jointess_measure[i,j], M.do_joint)
+                if cls
                     pair += 1
                     pairs[pair,1] = jointess_measure[i,j]
                     pairs[pair,2] = i
                     pairs[pair,3] = j
-                    if (jointess_measure[i,j] < 0)
-                        if (jointess_measure[i,j] < -2)
-                            strong_sub += 1
-                        else
-                            significant_sub += 1
-                        endif
-                    else
-                        if jointess_measure[i,j] > 2
-                            strong_com += 1
-                        else
-                            significant_com += 1
-                        endif
-                    endif
+                    strong_sub += (cls == -2)
+                    significant_sub += (cls == -1)
+                    significant_com += (cls == 1)
+                    strong_com += (cls == 2)
                 endif
             endloop
         endloop
         if pair > 0
-            pairs = msortby(pairs[1:pair, ], 1)
+            # Sort by class/value, using finite ordering keys for infinities.
+            matrix key = pairs[1:pair,1]
+            loop i=1..pair
+                if sum({key[i]} .= -1/0)
+                    key[i] = -1e300
+                elif sum({key[i]} .= 1/0)
+                    key[i] = 1e300
+                endif
+            endloop
+            matrix order = msortby(key ~ seq(1,pair)', 1)
+            pairs = pairs[order[,2],]
             scalar shift = 0
             if strong_sub > 0
                 BACE_jointness_pairs("Strong substitutes:", &strong_sub, &shift, &pairs, M.jointness_m)
             endif
             if significant_sub > 0
-                BACE_jointness_pairs("Significant substitutes:", &significant_sub, &shift, &pairs, M.jointness_m)
+                BACE_jointness_pairs("Moderate substitutes:", &significant_sub, &shift, &pairs, M.jointness_m)
             endif
             if significant_com > 0
-                BACE_jointness_pairs("Significant complements:", &significant_com, &shift, &pairs, M.jointness_m)
+                BACE_jointness_pairs("Moderate complements:", &significant_com, &shift, &pairs, M.jointness_m)
             endif
             if strong_com > 0
                 BACE_jointness_pairs("Strong complements:", &strong_com, &shift, &pairs, M.jointness_m)

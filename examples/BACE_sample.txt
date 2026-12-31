@@ -1,17 +1,17 @@
 gretl version 2026e-git
 Copyright Ramu Ramanathan, Allin Cottrell and Riccardo "Jack" Lucchetti
 This is free software with ABSOLUTELY NO WARRANTY
-Current session: 2026-12-27 07:24
+Current session: 2026-12-31 08:58
 ? run BACE_sample.inp
 cholesky: test[2] = -1.4558e-13
 gretl_matrix_ols: switching to QR decomp
 oprobit_normtest: err = 3
- /tmp/bace-release-1t_kitsc/BACE_sample/BACE_sample.inp
+ /tmp/bace-release-0myv4767/BACE_sample/BACE_sample.inp
 #######################################################
 #   https://sourceforge.net/projects/bace-for-gretl/  #
 #######################################################
 # Usage:
-BACE 4.0-svn, 2026-12-27 (Marcin Błażejowski, Jacek Kwiatkowski)
+BACE 4.01, 2026-12-31 (Marcin Błażejowski, Jacek Kwiatkowski)
 
 BACE setup:           done!
 MC3 setup:            done!
@@ -115,11 +115,11 @@ hsrural*        1,000000       0,040920       0,009878      -0,050798
 ----------------------------------
 
 Posterior probability of models:
+Best 2	 models account for 0,8892 of mass
+Best 3	 models account for 0,9342 of mass
+Best 4	 models account for 0,9607 of mass
 Best 5	 models account for 0,9746 of mass
-Best 6	 models account for 0,9877 of mass
-Best 7	 models account for 0,9929 of mass
-Best 8	 models account for 0,9953 of mass
-Best 9 models account for 0,9972 of mass
+Best 7 models account for 0,9929 of mass
 Best 12 models account for 1,0000 of mass
 
 Best models ranking:
@@ -168,15 +168,90 @@ Jointness statistics (Modified Yule's Q Measure (MYQ)):
 hsrural        1,000000            nan       1,000000       1,000000       0,994000       1,000000       1,000000      -0,932444      -0,843556       0,126000       0,994889       1,000000       1,000000
  grades        1,000000       1,000000            nan       1,000000       0,994000       1,000000       1,000000      -0,932444      -0,843556       0,126000       0,994889       1,000000       1,000000
  faminc        1,000000       1,000000       1,000000            nan       0,994000       1,000000       1,000000      -0,932444      -0,843556       0,126000       0,994889       1,000000       1,000000
- famsiz        0,994000       0,994000       0,994000       0,994000            nan       0,994000       0,994000      -0,926054      -0,836694       0,123687       0,988858       0,994000       0,994000
+ famsiz        0,994000       0,994000       0,994000       0,994000            nan       0,994000       0,994000       0,317831       0,648247      -0,128448       0,747706       0,994000       0,994000
 parsome        1,000000       1,000000       1,000000       1,000000       0,994000            nan       1,000000      -0,932444      -0,843556       0,126000       0,994889       1,000000       1,000000
 parcoll        1,000000       1,000000       1,000000       1,000000       0,994000       1,000000            nan      -0,932444      -0,843556       0,126000       0,994889       1,000000       1,000000
- female       -0,932444      -0,932444      -0,932444      -0,932444      -0,926054      -0,932444      -0,932444            nan       0,798615      -0,113287      -0,927001      -0,932444      -0,932444
-  asian       -0,843556      -0,843556      -0,843556      -0,843556      -0,836694      -0,843556      -0,843556       0,798615            nan      -0,064675      -0,837710      -0,843556      -0,843556
- hispan        0,126000       0,126000       0,126000       0,126000       0,123687       0,126000       0,126000      -0,113287      -0,064675            nan       0,132943       0,126000       0,126000
-  black        0,994889       0,994889       0,994889       0,994889       0,988858       0,994889       0,994889      -0,927001      -0,837710       0,132943            nan       0,994889       0,994889
+ female       -0,932444      -0,932444      -0,932444      -0,932444       0,317831      -0,932444      -0,932444            nan       0,519336       0,005447       0,245301      -0,932444      -0,932444
+  asian       -0,843556      -0,843556      -0,843556      -0,843556       0,648247      -0,843556      -0,843556       0,519336            nan       0,176762       0,600184      -0,843556      -0,843556
+ hispan        0,126000       0,126000       0,126000       0,126000      -0,128448       0,126000       0,126000       0,005447       0,176762            nan       0,902105       0,126000       0,126000
+  black        0,994889       0,994889       0,994889       0,994889       0,747706       0,994889       0,994889       0,245301       0,600184       0,902105            nan       0,994889       0,994889
  grants        1,000000       1,000000       1,000000       1,000000       0,994000       1,000000       1,000000      -0,932444      -0,843556       0,126000       0,994889            nan       1,000000
   loans        1,000000       1,000000       1,000000       1,000000       0,994000       1,000000       1,000000      -0,932444      -0,843556       0,126000       0,994889       1,000000            nan
+
+Strong substitutes:
+ hscath,female     -0,93244 
+hsrural,female     -0,93244 
+ grades,female     -0,93244 
+ faminc,female     -0,93244 
+parsome,female     -0,93244 
+parcoll,female     -0,93244 
+ female,grants     -0,93244 
+  female,loans     -0,93244 
+  hscath,asian     -0,84356 
+ hsrural,asian     -0,84356 
+  grades,asian     -0,84356 
+  faminc,asian     -0,84356 
+ parsome,asian     -0,84356 
+ parcoll,asian     -0,84356 
+  asian,grants     -0,84356 
+   asian,loans     -0,84356 
+
+
+Moderate complements:
+famsiz,female      0,31783 
+ female,asian      0,51934 
+  asian,black      0,60018 
+ famsiz,asian      0,64825 
+
+
+Strong complements:
+   famsiz,black      0,74771 
+   hispan,black      0,90210 
+  hscath,famsiz      0,99400 
+ hsrural,famsiz      0,99400 
+  grades,famsiz      0,99400 
+  faminc,famsiz      0,99400 
+ famsiz,parsome      0,99400 
+ famsiz,parcoll      0,99400 
+  famsiz,grants      0,99400 
+   famsiz,loans      0,99400 
+   hscath,black      0,99489 
+  hsrural,black      0,99489 
+   grades,black      0,99489 
+   faminc,black      0,99489 
+  parsome,black      0,99489 
+  parcoll,black      0,99489 
+   black,grants      0,99489 
+    black,loans      0,99489 
+ hscath,hsrural       1,0000 
+  hscath,grades       1,0000 
+  hscath,faminc       1,0000 
+ hscath,parsome       1,0000 
+ hscath,parcoll       1,0000 
+  hscath,grants       1,0000 
+   hscath,loans       1,0000 
+ hsrural,grades       1,0000 
+ hsrural,faminc       1,0000 
+hsrural,parsome       1,0000 
+hsrural,parcoll       1,0000 
+ hsrural,grants       1,0000 
+  hsrural,loans       1,0000 
+  grades,faminc       1,0000 
+ grades,parsome       1,0000 
+ grades,parcoll       1,0000 
+  grades,grants       1,0000 
+   grades,loans       1,0000 
+ faminc,parsome       1,0000 
+ faminc,parcoll       1,0000 
+  faminc,grants       1,0000 
+   faminc,loans       1,0000 
+parsome,parcoll       1,0000 
+ parsome,grants       1,0000 
+  parsome,loans       1,0000 
+ parcoll,grants       1,0000 
+  parcoll,loans       1,0000 
+   grants,loans       1,0000 
+
 
 
 Best specifications (MLE estimates for ordered probit model):
@@ -283,12 +358,12 @@ Model 5: HBIC: 9958,016843, posterior probability: 0,013889
 ----------------------------------
 
 
-Total execution time: 2,87 sec.
+Total execution time: 2,86 sec.
 BACE_RELEASE_RESULT|NELS|10000|12|0.992021|0.988213|10.669444|0.616946
-wrote /tmp/bace-release-1t_kitsc/BACE_sample/NELS-PIP.png
-wrote /tmp/bace-release-1t_kitsc/BACE_sample/NELS-Jointness.png
-wrote /tmp/bace-release-1t_kitsc/BACE_sample/NELS-MSD.png
-wrote /tmp/bace-release-1t_kitsc/BACE_sample/NELS-CDF.png
-wrote /tmp/bace-release-1t_kitsc/BACE_sample/NELS-MPD.png
-wrote /tmp/bace-release-1t_kitsc/BACE_sample/NELS-fitted.png
+wrote /tmp/bace-release-0myv4767/BACE_sample/NELS-PIP.png
+wrote /tmp/bace-release-0myv4767/BACE_sample/NELS-Jointness.png
+wrote /tmp/bace-release-0myv4767/BACE_sample/NELS-MSD.png
+wrote /tmp/bace-release-0myv4767/BACE_sample/NELS-CDF.png
+wrote /tmp/bace-release-0myv4767/BACE_sample/NELS-MPD.png
+wrote /tmp/bace-release-0myv4767/BACE_sample/NELS-fitted.png
 BACE_RELEASE_COMPLETE

@@ -1,0 +1,33 @@
+set verbose off
+include ../library_BACE.inp
+nulldata 120
+bundle M
+strings keys = defarray("alpha","gamma","a","binary_threshold","Nrep","burn","Nrank","do_plot","y_lag","with_const","model_type","avg_model_size")
+function string invalid_option (const string key)
+    bundle b
+    bundle result
+    b[key] = NA
+    return BACE_bcheck(b,&result,3)
+end function
+string err
+loop foreach key keys
+    err = invalid_option("$key")
+    assert(strlen(err)>0)
+endloop
+loop foreach val 0 1.5 -1 8
+    err = BACE_bcheck(_(model_type=$val),&M,3)
+    assert(strlen(err)>0)
+endloop
+loop foreach val 0 1.5 715827883 2147483648
+    err = BACE_bcheck(_(Nrep=$val),&M,3)
+    assert(strlen(err)>0)
+endloop
+assert(strlen(BACE_bcheck(_(Nrep=1,burn=0,Nrank=1,model_type=1),&M,3))==0)
+assert(strlen(BACE_bcheck(_(Nrep=1,burn=99),&M,3))>0)
+assert(strlen(BACE_bcheck(_(high=NA,low=NA,model_type="intreg"),&M,3))==0)
+assert(strlen(BACE_bcheck(_(avg_model_size=NA,model_prior="none"),&M,3))==0)
+assert(strlen(BACE_bcheck(_(Nrank=0),&M,3))>0)
+assert(strlen(BACE_bcheck(_(Npredict=120),&M,3))>0)
+assert(strlen(BACE_bcheck(_(Npredict=60,Nrep=0),&M,3))>0)
+assert(strlen(BACE_bcheck(_(model_type=""),&M,3))>0)
+printf "All option validation regression checks passed.\n"

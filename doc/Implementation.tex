@@ -637,6 +637,11 @@ The automatic call from \cmd{BACE()} requires both nonzero
 \lstinline!verbosity! and \lstinline!do_plot!. An explicit call to
 \cmd{BACE\_Plot()} does not require \lstinline!do_plot! to be set.
 For saved results, use the corresponding dataset and sample.
+Automatic plotting via \lstinline!do_plot=1! is independent of
+\lstinline!verbosity!, including when the textual report is suppressed.
+The default CLI timestamp is extended with a numeric suffix if that
+set of plot filenames already exists. The inclusion and cumulative
+posterior mass plots also support a single ranked model.
 The output destination is controlled by \lstinline!plotspec!.
 When \cmd{BACE()} returns, this temporary option is removed from
 the result bundle; set it again to select the destination for a

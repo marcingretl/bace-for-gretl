@@ -1,0 +1,49 @@
+set verbose off
+include ../library_BACE.inp
+
+function void check_rank (const matrix f)
+    scalar n = sum(f)
+    scalar R = rows(f)
+    bundle M = _(Nrep=n+17,Nburn=17,models_probs_cum=cum(f))
+    BACE_rank_summary(&M)
+    matrix cdf = M.models_probs_cdf
+    matrix report = M.models_probs_percents
+    assert(cdf[1,2]==1 && cdf[end,2]==R && cdf[end,1]==1)
+    assert(report[end,1]==R && report[end,2]==1)
+    assert(max(abs(M.models_probs_cum-cum(f)/n))<1e-14)
+    # Independent sequential oracle: visit each rank and decide whether
+    # it is a fixed reporting rank or crosses a threshold for the first time.
+    matrix expected
+    matrix thresholds = {50;75;90;95;99}
+    scalar before = 0
+    scalar total = 0
+    loop i=1..R --quiet
+        total += f[i]
+        scalar use = i==R || sum({5;25;50;75;100} .= i)>0
+        loop j=1..5 --quiet
+            if 100*before < thresholds[j]*n && 100*total >= thresholds[j]*n
+                use = 1
+            endif
+        endloop
+        if use
+            expected |= {i,total/n}
+        endif
+        before = total
+    endloop
+    assert(rows(expected)==rows(report))
+    assert(max(abs(vec(expected-report)))<1e-14)
+    assert(max(abs(cdf[,1]-M.models_probs_cum[cdf[,2]]))<1e-14)
+    if rows(cdf)>1
+        assert(min(diff(cdf[,2])[2:])>0)
+    endif
+end function
+
+check_rank({1})
+check_rank({95;3;2})
+check_rank({50;25;15;5;4;1})
+check_rank({100000000;50000000;50000000})
+set seed 802
+loop foreach R 3 10 99 100 101 199 200 201 202 495 999
+    check_rank(dsort(ceil(1000*muniform($R,1))))
+endloop
+printf "All rank coverage regression checks passed.\n"

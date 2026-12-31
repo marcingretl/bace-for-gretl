@@ -4,6 +4,34 @@ All notable changes starting with version 4.0 are documented here.
 Version 3.2 was the last official release before 4.0. For the historical
 changelog, see [ChangeLog.txt](ChangeLog.txt).
 
+## [4.01] - 2026-12-31
+
+### Fixed
+
+- Correct modified Yule's Q (MYQ): reconstruct integer contingency
+  counts from retained-state inclusion frequencies and apply the 0.5
+  correction to counts, using Nrep minus Nburn (including repeated
+  states). Check count consistency and return missing for invalid
+  tables. The other six jointness formulae, raw frequencies and all
+  estimation/MC3 results are unchanged.
+- Add independent pseudo-count formula tests for all small integer
+  tables, both constant conventions, burn-in and large retained totals.
+  Update the mathematical documentation and regenerate reference
+  outputs and MYQ plots as part of the release procedure.
+
+- Correct posterior model-mass coverage: report the first rank crossing
+  each threshold, eliminate duplicate ranks, and include the final
+  cumulative point. The full cumulative probabilities and estimation
+  bundles are unchanged apart from the two derived coverage matrices.
+- Use measure-specific descriptive jointness bands, retaining the
+  historical log LS1/LS2 scales; return true signed infinities,
+  distinguish missingness, and use fixed YQ/MYQ heatmap bounds.
+- Validate scalar options before use; reject nonfinite controls,
+  invalid numerical model types and unrepresentable iteration limits.
+- Make automatic plotting independent of verbosity, support singleton
+  rankings and use distinct default CLI plot filenames. Correct the
+  cumulative posterior mass plot title and include the origin.
+
 ## [4.0] - 2026-12-27
 
 ### Fixed

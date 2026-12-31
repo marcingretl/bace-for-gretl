@@ -1,5 +1,5 @@
-# Reference tables use probabilities, not draw counts. The historical
-# BACE LS1/LS2 measures are on the log scale.
+# Probability fixtures below represent 1000 retained states. MYQ uses
+# count-scale half units; the other measures keep their historical scales.
 set verbose off
 include ../library_BACE.inp
 
@@ -13,7 +13,7 @@ function matrix joint_fixture (const matrix cells, scalar fixed_const)
     strings names = defarray("x1","x2")
     cnameset(Q,names)
     rnameset(Q,names)
-    bundle M = _(with_const=fixed_const,Post_Results=pip,jointness_m=Q,k=2)
+    bundle M = _(with_const=fixed_const,Post_Results=pip,jointness_m=Q,k=2,Nrep=1017,Nburn=17)
     matrix results = zeros(7,1)
     loop j=1..7
         M.do_joint = j
@@ -24,6 +24,8 @@ function matrix joint_fixture (const matrix cells, scalar fixed_const)
             assert(J[1,2]==J[2,1])
         else
             assert(sum(ok(J[2,1]))==0)
+            assert(sum({J[1,2]} .= 1/0)==sum({J[2,1]} .= 1/0))
+            assert(sum({J[1,2]} .= -1/0)==sum({J[2,1]} .= -1/0))
         endif
         results[j] = J[1,2]
     endloop
@@ -34,33 +36,86 @@ function void check_joint (const matrix cells, const matrix expected)
     loop fixed_const=0..1
         matrix actual = joint_fixture(cells,fixed_const)
         assert(sum(abs(ok(actual)-ok(expected)))==0)
+        assert(sum(abs((actual .= 1/0)-(expected .= 1/0)))==0)
+        assert(sum(abs((actual .= -1/0)-(expected .= -1/0)))==0)
         matrix use = ok(expected)
-        assert(max(abs(selifr(actual,use)-selifr(expected,use)))<1e-12)
+        if sum(use)
+            assert(max(abs(selifr(actual,use)-selifr(expected,use)))<1e-12)
+        endif
     endloop
 end function
 
 # Interior: a=1/8,b=1/4,c=1/8,d=1/2.
 # P(A)=3/8, P(B)=1/4, P(A union B)=1/2.
 check_joint({0.125,0.25,0.125,0.5}, \
-    {log(4/3);log(2);log(1/4);log(1/3);(3/32)*log(4);1/3;5/19})
+    {log(4/3);log(2);log(1/4);log(1/3);(3/32)*log(4);1/3;((125.5*500.5-250.5*125.5)/(125.5*500.5+250.5*125.5-0.5))})
 # Independence, with all inclusion cells positive.
 check_joint({0.25,0.25,0.25,0.25}, \
     {0;0;log(1/3);log(1/2);log(4)/4;0;0})
 # Exclusive, jointly always present/absent, one certain, one never present,
 # and both never or always present. Undefined 0/0 is NA, not infinity.
-check_joint({0,0.25,0.25,0.5}, {-999;-999;-999;-999;-999;-1;-1/9})
-check_joint({0.5,0,0,0.5}, {log(2);999;0;999;999;1;1})
-check_joint({0.5,0.5,0,0}, {0;NA;log(0.5);0;999;NA;0})
-check_joint({0,0,0.5,0.5}, {NA;NA;-999;-999;NA;NA;0})
+check_joint({0,0.25,0.25,0.5}, {-1/0;-1/0;-1/0;-1/0;-1/0;-1;-125/126})
+check_joint({0.5,0,0,0.5}, {log(2);1/0;0;1/0;1/0;1;1})
+check_joint({0.5,0.5,0,0}, {0;NA;log(0.5);0;1/0;NA;0})
+check_joint({0,0,0.5,0.5}, {NA;NA;-1/0;-1/0;NA;NA;0})
 check_joint({0,0,0,1}, {NA;NA;NA;NA;NA;NA;1})
-check_joint({1,0,0,0}, {0;NA;0;999;999;NA;1})
+check_joint({1,0,0,0}, {0;NA;0;1/0;1/0;NA;1})
 # Non-dyadic boundary: disjoint events covering the whole space.
-check_joint({0,0.1,0.9,0}, {-999;-999;-999;-999;-999;-1;-1})
+check_joint({0,0.1,0.9,0}, {-1/0;-1/0;-1/0;-1/0;-1/0;-1;-1})
 printf "PASS all seven jointness formulae, zero cells and symmetry\n"
 
-# Report the sign of the individual sentinel, even if the first row
+# Independently evaluate the original pseudo-count product formula,
+# not the expanded expression used by the package.
+function scalar myq_fixture (const matrix cells, scalar fixed_const, scalar n)
+    matrix pip = {(cells[1]+cells[2])/n;(cells[1]+cells[3])/n}
+    if fixed_const
+        pip = 1 | pip
+    endif
+    scalar a = cells[1]/n
+    matrix Q = {0,a;a,0}
+    strings names = defarray("x1","x2")
+    cnameset(Q,names)
+    rnameset(Q,names)
+    bundle B = _(with_const=fixed_const,Post_Results=pip,jointness_m=Q,k=2, \
+        Nrep=n+17,Nburn=17,mc3_retained_draws=n,do_joint=7)
+    matrix J = BACE_jointness_measure(B)
+    assert(sum(ok(diag(J)))==0)
+    if ok(J[1,2])
+        assert(J[1,2]==J[2,1])
+    else
+        assert(sum(ok(J[2,1]))==0)
+    endif
+    return J[1,2]
+end function
+
+loop n=1..12 --quiet
+    loop a=0..n --quiet
+        loop b=0..(n-a) --quiet
+            loop c=0..(n-a-b) --quiet
+                scalar d = n-a-b-c
+                scalar ad = (a+0.5)*(d+0.5)
+                scalar bc = (b+0.5)*(c+0.5)
+                scalar expected = (ad-bc)/(ad+bc-0.5)
+                loop fixed=0..1 --quiet
+                    scalar actual = myq_fixture({a,b,c,d},fixed,n)
+                    assert(abs(actual-expected)<1e-12)
+                    assert(abs(actual)<=1+1e-12)
+                endloop
+            endloop
+        endloop
+    endloop
+endloop
+# Identical probabilities, different retained sample sizes.
+assert(abs(myq_fixture({1,2,1,4},1,8)-myq_fixture({1000,2000,1000,4000},1,8000))>0.01)
+assert(abs(myq_fixture({100000000,200000000,100000000,400000000},0,800000000)-1/3)<1e-8)
+assert(!ok(myq_fixture({1.25,2,1,3.75},0,8)))
+assert(!ok(myq_fixture({3,-1,1,5},1,8)))
+assert(!ok(myq_fixture({NA,2,1,5},1,8)))
+printf "PASS exhaustive MYQ integer tables, both constant conventions and count scales\n"
+
+# Report the sign of the individual infinity, even if the first row
 # has the opposite sign. The runner checks the actual printed strings.
-matrix pairs = {-3,1,2;-999,1,3;999,2,3}
+matrix pairs = {-3,1,2;-1/0,1,3;1/0,2,3}
 matrix Q = zeros(3,3)
 cnameset(Q,defarray("x1","x2","x3"))
 scalar n_pairs = 3
@@ -76,8 +131,8 @@ series x1 = normal()
 series x2 = normal()
 series y = 0.1*x1+0.1*x2+normal()
 list X = x1 x2
-bundle M = BACE(y,X,_(model_prior="none",bic_type="bic",Nrep=15000, \
-    Nrank=4,do_joint="myq",verbosity=0,show_progress=0,do_plot=0))
+bundle M = BACE(y,X,_(model_prior="none",bic_type="bic",Nrep=15002, \
+    Nrank=4,burn=33,do_joint="myq",verbosity=0,show_progress=0,do_plot=0))
 assert(M.Nrank==4)
 matrix raw = zeros(2,2)
 loop i=1..M.Nrank
@@ -86,6 +141,23 @@ loop i=1..M.Nrank
 endloop
 assert(abs(raw[1,2]-M.jointness_m[1,2])<1e-12)
 assert(max(abs(diag(raw)-M.Post_Results[2:,1]))<1e-12)
+scalar n = M.Nrep-M.Nburn
+assert(M.Nburn==4951 && n==M.mc3_retained_draws && n==10051)
+matrix cell_counts = zeros(1,4)
+loop i=1..M.Nrank
+    matrix mask = M.mod_rank[i]
+    scalar cell = 4-2*mask[1]-mask[2]
+    cell_counts[cell] += round(n*M.Numerical_Likelihood[i])
+endloop
+assert(sum(cell_counts)==n)
+scalar ad = (cell_counts[1]+0.5)*(cell_counts[4]+0.5)
+scalar bc = (cell_counts[2]+0.5)*(cell_counts[3]+0.5)
+matrix actual_myq = BACE_jointness_measure(M)
+assert(abs(actual_myq[1,2]-(ad-bc)/(ad+bc-0.5))<1e-12)
+M.mc3_retained_draws = n-1
+catch matrix invalid_myq = BACE_jointness_measure(M)
+assert($error)
+M.mc3_retained_draws = n
 loop j=1..7
     M.do_joint = j
     M.verbosity = 1
@@ -113,4 +185,46 @@ rnameset(joint,names)
 R.jointness_m = joint
 R.verbosity = 1
 BACE_Print(&R)
+
+# BACE's logarithmic LS1/LS2 must classify equivalent odds identically.
+loop foreach odds -4 -1.5 0 1.5 4
+    scalar g = $odds
+    scalar expected = g<=-2 ? -2 : g<=-1 ? -1 : g>=2 ? 2 : g>=1 ? 1 : 0
+    assert(BACE_jointness_class(g,4)==expected)
+    assert(BACE_jointness_class(log(1/(1+exp(-g))),3)==expected)
+endloop
+assert(BACE_jointness_class(-0.65,7)==-2)
+assert(BACE_jointness_class(-0.3,7)==-1)
+assert(BACE_jointness_class(0,7)==0)
+assert(BACE_jointness_class(0.3,7)==1)
+assert(BACE_jointness_class(0.65,7)==2)
+assert(BACE_jointness_class(1,6)==0 && BACE_jointness_class(10,5)==0)
+assert(BACE_jointness_class(1/0,2)==2)
+assert(BACE_jointness_class(-1/0,2)==-2)
+assert(BACE_jointness_class(NA,7)==0)
+matrix q = {NA,1/0,-1/0;1/0,NA,3;-1/0,3,NA}
+bundle S = BACE_jointness_plot_scale(q,2)
+assert(S.lower==-3 && S.upper==3 && S.defined==6)
+matrix grids = S.grid
+assert(grids[1,2]==3 && grids[1,3]==-3)
+assert(sum(ok(diag(grids)))==0)
+S = BACE_jointness_plot_scale({NA,0.3;0.3,NA},7)
+assert(S.lower==-1 && S.upper==1 && S.defined==2)
+S = BACE_jointness_plot_scale({NA},7)
+assert(S.defined==0)
+printf "PASS classification and plot scales\n"
+# Integration: a coherent count fixture yields MYQ=1 for all six pairs
+# of four variables, so the public report must show strong complements.
+scalar retained = R.Nrep-R.Nburn
+scalar p = floor(retained/2)/retained
+R.Post_Results[2:,1] = p*ones(4,1)
+matrix coupled = p*ones(4,4)
+coupled[diag] = 0
+cnameset(coupled,names)
+rnameset(coupled,names)
+R.jointness_m = coupled
+R.do_joint = 7
+printf "MYQ_REPORT_BEGIN\n"
+BACE_Print(&R)
+printf "MYQ_REPORT_END\n"
 printf "All jointness regression checks passed.\n"

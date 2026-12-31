@@ -3,6 +3,10 @@ set verbose off
 include src/BACE_parse.inp
 include src/BACE_initial_model.inp
 include src/BACE_jointness_pairs.inp
+include src/BACE_rank_summary.inp
+include src/BACE_jointness_class.inp
+include src/BACE_jointness_plot_scale.inp
+include src/BACE_plot_basename.inp
 include src/BACE_summary.inp
 include src/BACE_setup.inp
 include src/BACE_show_progress.inp

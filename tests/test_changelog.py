@@ -20,6 +20,7 @@ class ChangelogTests(unittest.TestCase):
 
     def test_consolidated_release(self):
         result = g.render((ROOT / 'CHANGELOG.md').read_text().splitlines())
+        self.assertIn(r'\subsection{[4.01]', result)
         self.assertIn(r'\subsection{[4.0]', result)
         self.assertNotIn(r'\subsection{[3.21]', result)
         self.assertIn('was an unreleased development version', result)
