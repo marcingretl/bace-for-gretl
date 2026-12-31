@@ -4,7 +4,7 @@ All notable changes starting with version 4.0 are documented here.
 Version 3.2 was the last official release before 4.0. For the historical
 changelog, see [ChangeLog.txt](ChangeLog.txt).
 
-## [4.01] - 2026-12-31
+## [4.1] - 2026-12-31
 
 ### Fixed
 

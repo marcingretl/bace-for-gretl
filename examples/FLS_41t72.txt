@@ -1,10 +1,10 @@
 gretl version 2026e-git
 Copyright Ramu Ramanathan, Allin Cottrell and Riccardo "Jack" Lucchetti
 This is free software with ABSOLUTELY NO WARRANTY
-Current session: 2026-12-31 08:58
+Current session: 2026-12-31 11:25
 ? run FLS_41t72.inp
- /tmp/bace-release-0myv4767/FLS_41t72/FLS_41t72.inp
-BACE 4.01, 2026-12-31 (Marcin Błażejowski, Jacek Kwiatkowski)
+ /tmp/bace-release-jtew2h3x/FLS_41t72/FLS_41t72.inp
+BACE 4.1, 2026-12-31 (Marcin Błażejowski, Jacek Kwiatkowski)
 
 BACE setup:           done!
 MC3 setup:            done!
@@ -794,6 +794,6 @@ Model 20: BIC: 205,689994, posterior probability: 0,001640
 ----------------------------------
 
 
-Total execution time: 85,73 sec.
+Total execution time: 85,88 sec.
 BACE_RELEASE_RESULT|FLS|3000000|148747|0.991895|0.994169|10.625145|1.951159
 BACE_RELEASE_COMPLETE

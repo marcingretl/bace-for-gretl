@@ -1,9 +1,9 @@
 gretl version 2026e-git
 Copyright Ramu Ramanathan, Allin Cottrell and Riccardo "Jack" Lucchetti
 This is free software with ABSOLUTELY NO WARRANTY
-Current session: 2026-12-31 09:00
+Current session: 2026-12-31 11:27
 ? run priorIP.inp
- /tmp/bace-release-0myv4767/priorIP/priorIP.inp
+ /tmp/bace-release-jtew2h3x/priorIP/priorIP.inp
 #######################################################
 #   https://sourceforge.net/projects/bace-for-gretl/   #
 #######################################################
@@ -16,7 +16,7 @@ observations range: 1 to 25
 Listing 5 variables:
   0) const      1) valadd     2) capital    3) labor      4) nfirm    
 
-BACE 4.01, 2026-12-31 (Marcin Błażejowski, Jacek Kwiatkowski)
+BACE 4.1, 2026-12-31 (Marcin Błażejowski, Jacek Kwiatkowski)
 
 BACE setup:           done!
 MC3 setup:            done!

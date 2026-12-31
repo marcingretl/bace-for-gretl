@@ -1,10 +1,10 @@
 gretl version 2026e-git
 Copyright Ramu Ramanathan, Allin Cottrell and Riccardo "Jack" Lucchetti
 This is free software with ABSOLUTELY NO WARRANTY
-Current session: 2026-12-31 09:00
+Current session: 2026-12-31 11:27
 ? run UK_Inflation_1875-1991.inp
- /tmp/bace-release-0myv4767/UK_Inflation_1875-1991/UK_Inflation_1875-1991.inp
-BACE 4.01, 2026-12-31 (Marcin Błażejowski, Jacek Kwiatkowski)
+ /tmp/bace-release-jtew2h3x/UK_Inflation_1875-1991/UK_Inflation_1875-1991.inp
+BACE 4.1, 2026-12-31 (Marcin Błażejowski, Jacek Kwiatkowski)
 
 BACE setup:           done!
 MC3 setup:            done!
@@ -209,6 +209,6 @@ Model 5: BIC: -679,422201, posterior probability: 0,025540
 
 
 
-BACE for GUMFinal took 3,40 sec.
+BACE for GUMFinal took 3,38 sec.
 BACE_RELEASE_RESULT|UK inflation|1000000|1450|0.999884|0.999916|10.742881|1.080150
 BACE_RELEASE_COMPLETE

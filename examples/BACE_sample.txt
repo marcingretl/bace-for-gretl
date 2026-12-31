@@ -1,17 +1,17 @@
 gretl version 2026e-git
 Copyright Ramu Ramanathan, Allin Cottrell and Riccardo "Jack" Lucchetti
 This is free software with ABSOLUTELY NO WARRANTY
-Current session: 2026-12-31 08:58
+Current session: 2026-12-31 11:25
 ? run BACE_sample.inp
 cholesky: test[2] = -1.4558e-13
 gretl_matrix_ols: switching to QR decomp
 oprobit_normtest: err = 3
- /tmp/bace-release-0myv4767/BACE_sample/BACE_sample.inp
+ /tmp/bace-release-jtew2h3x/BACE_sample/BACE_sample.inp
 #######################################################
 #   https://sourceforge.net/projects/bace-for-gretl/  #
 #######################################################
 # Usage:
-BACE 4.01, 2026-12-31 (Marcin Błażejowski, Jacek Kwiatkowski)
+BACE 4.1, 2026-12-31 (Marcin Błażejowski, Jacek Kwiatkowski)
 
 BACE setup:           done!
 MC3 setup:            done!
@@ -358,12 +358,12 @@ Model 5: HBIC: 9958,016843, posterior probability: 0,013889
 ----------------------------------
 
 
-Total execution time: 2,86 sec.
+Total execution time: 2,82 sec.
 BACE_RELEASE_RESULT|NELS|10000|12|0.992021|0.988213|10.669444|0.616946
-wrote /tmp/bace-release-0myv4767/BACE_sample/NELS-PIP.png
-wrote /tmp/bace-release-0myv4767/BACE_sample/NELS-Jointness.png
-wrote /tmp/bace-release-0myv4767/BACE_sample/NELS-MSD.png
-wrote /tmp/bace-release-0myv4767/BACE_sample/NELS-CDF.png
-wrote /tmp/bace-release-0myv4767/BACE_sample/NELS-MPD.png
-wrote /tmp/bace-release-0myv4767/BACE_sample/NELS-fitted.png
+wrote /tmp/bace-release-jtew2h3x/BACE_sample/NELS-PIP.png
+wrote /tmp/bace-release-jtew2h3x/BACE_sample/NELS-Jointness.png
+wrote /tmp/bace-release-jtew2h3x/BACE_sample/NELS-MSD.png
+wrote /tmp/bace-release-jtew2h3x/BACE_sample/NELS-CDF.png
+wrote /tmp/bace-release-jtew2h3x/BACE_sample/NELS-MPD.png
+wrote /tmp/bace-release-jtew2h3x/BACE_sample/NELS-fitted.png
 BACE_RELEASE_COMPLETE

@@ -1,6 +1,6 @@
 {
-  "version": "4.01",
-  "gfn_sha256": "4d976514dc85ccb9712723bcef741e5abbfbf9e23f8fea994d50952070dba67f",
+  "version": "4.1",
+  "gfn_sha256": "e96381d5893c5dc0671d98ae59096ea69d944c614c52e1012dc67e364e6c1001",
   "runtime": "gretl version 2026e-git\nCopyright Ramu Ramanathan, Allin Cottrell and Riccardo \"Jack\" Lucchetti\nThis is free software with ABSOLUTELY NO WARRANTY\n",
   "inputs": {
     "examples/BACE_sample.inp": "92fb85d9850ddefe4273b6d86b91a95c755d7e61b91426928a434d42a42dbfbb",
@@ -63,30 +63,30 @@
     "src/BACE_transform_data.inp": "2b377fe92e2656ef59b5bb759d3ca5c8faefa320f71c556a4c27910dd9f9c6e1",
     "library_BACE.inp": "3649e2a1948fd3de5d0b3a124081e2ffb56389cba89633686e0a31f5d63ab14e",
     "pkg.inp": "2e87d9d9c7cb113553157c05502b0208775e7b94b2d730304d5f5132f8c63621",
-    "BACE.spec": "cfdc1fcf8b87b9d8867e22e3951b77a75b59441807a79965980b2977880526bc",
+    "BACE.spec": "deedee57300e58facb5d48793b4db8e6d3fea11e155180fbd0fb3995c4207f55",
     "tests/regenerate_examples.py": "9662c75cb844cd284cd8835dd83787a21ce247c2cd54f036e1edbe26fb5c6a6c"
   },
   "outputs": {
     "doc/Example_output.tex": "3de006e42752d2835c4f6eb08eedf51882dc527178134a89f1a8d395f17cc3a5",
-    "examples/BACE_sample.txt": "0d8e699700e4f96abf5e7956de238c57e0345ba2b134ce5df9b91627fd0f8903",
+    "examples/BACE_sample.txt": "a0a70c6ac4f419d29d7f79c66c41cd5a0c515caa3406edc4b7762a9d092771b4",
     "doc/PNG/NELS_prior_probabilities.png": "2bc0914dd6303297a3c98b17025e383a7d97ac14ec3e0bb72951e8b2fe13d78d",
     "doc/PNG/NELS_model_size.png": "2a7bd7f0eae6955ab3ded79f53a53fad355001e89f5952acc8e29cf1b75c316b",
     "doc/PNG/NELS_model_size_CDF.png": "113fec5d6f85ee00df6b19b2900ddde46004505e7c460c85ddadb9065d36bd3b",
     "doc/PNG/NELS_contingency.png": "77902f6bee8629945966c8b2060c49b963ec7f017a8da7bc4086041295abd600",
     "doc/PNG/NELS_jointness_myq.png": "7cf1e1bec6e5ffd0fa88f1607fb89101576bcf2c7387ec4940ef807f89398353",
     "doc/PNG/NELS_inclusions.png": "63aa155e0a1c62bc87874f8ef62178d1cb7fe5dc147a3b42460caec667eacbea",
-    "examples/FLS_41t72.txt": "dead4a6f0cb27e48d64496ce10c941bec1d6eb333f4131099417499305b48768",
-    "examples/UKM1.txt": "811b6c588b1540b5304e748d76f371f19d812efa43dea5988948e0fb5bf5b194",
+    "examples/FLS_41t72.txt": "e7dbafaf5adc276ddafc7ba1038f50ca377522c9eaf8cb7911968198ea800e9f",
+    "examples/UKM1.txt": "c47da3d9c7b9b19a4bb8e9708ee479b38dc377495a7928b678dbebc91e145b0e",
     "doc/PNG/UKM1-fitted.png": "db74da6398637bfb169ffe25814d57f227dbd14638d8d1b0eef60c9edb975aa8",
     "doc/PNG/UKM1-predict.png": "bbdcc8640cda0ca5b2d58e04694755b62e93808c9b51a3748e89645e1b2fa227",
-    "examples/UK_Inflation_1875-1991.txt": "e25b82b0d8c6fecdd1de4e6d1071bd9b921dbccb5a719eb69f9415e08e5e20d5",
-    "examples/interval.txt": "74203bca39ae55e6f94e88667ca1127be601dd81ddb362eee09feb597e008227",
-    "examples/logit.txt": "9b8412ff3892615e178ac9c4f917b48bb1950cd1a8175bc37bf9292122f39acf",
+    "examples/UK_Inflation_1875-1991.txt": "2ecd87b770071cb452dc48319ec10e66af8c55ffdd16be1ea3eddacfd7e3ab35",
+    "examples/interval.txt": "a4cc131e1de88c225cc19246bb2e5dadf5dca62986cca4eead278ddab34e4ab0",
+    "examples/logit.txt": "5a95c7e85cbc0448645fc4124a12a463b7b15fb7d909d2a7f39b8c6c46e53f7a",
     "doc/PNG/logit_custom-MPD.png": "98ca5ea86fcb3bdc47ed10dedfe2dd7514003d17b7919644286c3ccfe03c5a44",
     "doc/PNG/logit_custom-MSD.png": "36fc2b6f03a4dca9c031c77aeb351cd769f2622b546f0b3c4c314dacfbffcda5",
-    "examples/priorIP.txt": "451441cc1d2114bfccc6e6a3c359f03ae80c3c9d06721ab522fb4809e9ecb4b4",
-    "examples/tobit.txt": "9e5d7f6887092021a9df32f6a5e4bbdcb73f3fa8bc02a5e50438297807a618fa",
-    "doc/Example_results.tex": "9cbd51fdeee0480f1f4877c97f7e3ad98f5d11af2db27a72ddbc7d9c362c43b7"
+    "examples/priorIP.txt": "6c7c4fa34530f1121f21008e2c02a61e242caa0e57f5c1e006abe655613f7a2a",
+    "examples/tobit.txt": "f62742631da399fcf80c51defceaa8896d6d9b7290df18b96060ded5d6176238",
+    "doc/Example_results.tex": "59100c68aab92e657820f2b746009fbefd0b1dea0b724c10e39032ca31585b45"
   },
   "rows": [
     [

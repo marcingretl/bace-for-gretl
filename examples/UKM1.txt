@@ -1,10 +1,10 @@
 gretl version 2026e-git
 Copyright Ramu Ramanathan, Allin Cottrell and Riccardo "Jack" Lucchetti
 This is free software with ABSOLUTELY NO WARRANTY
-Current session: 2026-12-31 09:00
+Current session: 2026-12-31 11:27
 ? run UKM1.inp
- /tmp/bace-release-0myv4767/UKM1/UKM1.inp
-BACE 4.01, 2026-12-31 (Marcin Błażejowski, Jacek Kwiatkowski)
+ /tmp/bace-release-jtew2h3x/UKM1/UKM1.inp
+BACE 4.1, 2026-12-31 (Marcin Błażejowski, Jacek Kwiatkowski)
 
 BACE setup:           done!
 MC3 setup:            done!
@@ -477,12 +477,12 @@ Model 20: HBIC: -460,201317, posterior probability: 0,000452
 
 
 
-Analysis took 23,31 sec.
+Analysis took 23,18 sec.
 BACE_RELEASE_RESULT|UK M1|500000|52891|0.865401|0.860977|10.272816|1.876615
-wrote /tmp/bace-release-0myv4767/UKM1/UKM1-PIP.png
-wrote /tmp/bace-release-0myv4767/UKM1/UKM1-MSD.png
-wrote /tmp/bace-release-0myv4767/UKM1/UKM1-CDF.png
-wrote /tmp/bace-release-0myv4767/UKM1/UKM1-MPD.png
-wrote /tmp/bace-release-0myv4767/UKM1/UKM1-fitted.png
-wrote /tmp/bace-release-0myv4767/UKM1/UKM1-predict.png
+wrote /tmp/bace-release-jtew2h3x/UKM1/UKM1-PIP.png
+wrote /tmp/bace-release-jtew2h3x/UKM1/UKM1-MSD.png
+wrote /tmp/bace-release-jtew2h3x/UKM1/UKM1-CDF.png
+wrote /tmp/bace-release-jtew2h3x/UKM1/UKM1-MPD.png
+wrote /tmp/bace-release-jtew2h3x/UKM1/UKM1-fitted.png
+wrote /tmp/bace-release-jtew2h3x/UKM1/UKM1-predict.png
 BACE_RELEASE_COMPLETE
